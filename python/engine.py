@@ -41,9 +41,11 @@ def resolve(a, data, cell):
         raise ValueError('head requires static FCFS')
     if (a.no_mixed or a.no_pure) and mode not in (*ARRAY, 73, 79, 81):
         raise ValueError('select an array or span engine for individual jump switches')
+    domain = bool(private and data['apc'] and not dynamic and not a.profile and mode in ARRAY)
+    tiled = a.tiles and domain and mode in (71,82)
     return dict(cell, backend=mode, requested_engine=a.engine, dispatch_reason=reason,
-                fallback_reason='', proof_domain=bool(private and data['apc'] and not dynamic
-                                                     and not a.profile and mode in ARRAY))
+                fallback_reason='tiles_unsupported' if a.tiles and not tiled else '',
+                proof_domain=domain, tiled=tiled)
 
 
 def command(a, data, cell, trace, limits):
@@ -58,6 +60,9 @@ def command(a, data, cell, trace, limits):
         cmd.append('--decode-first')
     if a.epoch:
         cmd.append('--epoch=' + a.epoch)
+    if cell['tiled']:
+        mask = int(not a.no_batch_reuse) + 2*int(not a.no_capacity_reuse)
+        cmd.append(f'--tiles={mask}')
     if a.no_pure:
         cmd.append('--no-pure')
     if a.no_mixed:
@@ -104,7 +109,8 @@ class Stream:
         else:
             initial = False
         label = f"request-{cell['ordinal']}" if self.a.requests else '-'
-        print(cell['pages'], cell['batch'], cell['chunk'], label, file=self.proc.stdin, flush=True)
+        args = [cell['ordinal']] if cell['tiled'] else []
+        print(cell['pages'], cell['batch'], cell['chunk'], label, *args, file=self.proc.stdin, flush=True)
         line = self.proc.stdout.readline()
         if not line:
             raise RuntimeError(f"no result for {cell}")
@@ -113,10 +119,14 @@ class Stream:
             self.index_s += sum(r[k] for k in ('parse_s', 'prep_s', 'join_s', 'layout_s', 'model_s'))
         if any(cell[k] != r[k] for k in ('pages', 'batch', 'budget', 'chunk')):
             raise RuntimeError('native stream lost synchronization')
+        simulated = r.get('simulated_requests', r['n'])
+        if cell['tiled'] and r['rollbacks']:
+            cell = dict(cell, fallback_reason='cut_overlap')
         if r['rejected']:
             return dict(cell, **{k: r[k] for k in ('mode','misses','steps','iterations','done','n',
-                        'run_s','kernel_cpu_s','rss_kb','fill_rounds','jump_steps','virtual_ns')},
-                        status='early_reject', executed=True, resolved_engine=r['mode'],
+                        'run_s','kernel_cpu_s','rss_kb','fill_rounds','jump_steps','virtual_ns','simulated_requests',
+                        'reused_requests','capacity_requests','rollbacks','proof','fill_visits','fill_runs') if k in r},
+                        status='early_reject', executed=bool(simulated), resolved_engine=r['mode'],
                         reason='ttft' if r['misses'] > r['n']//10 else 'clock')
         if r['done'] != self.data['requests'] or r['delivered'] != self.data['output_tokens']:
             raise RuntimeError(f'incomplete output for {cell}')
@@ -124,7 +134,8 @@ class Stream:
             src = self.a.out / f"{label}.{r['pages']}.{cell['backend'] if cell['backend'] != 'auto' else 58}.csv"
             src.replace(self.a.out / f"requests_{cell['ordinal']}.csv")
         r.update(cell)
-        r.update(status='complete', executed=True, resolved_engine=r['mode'],
+        r.update(status='complete' if simulated else 'tile_reuse',
+                 executed=bool(simulated), resolved_engine=r['mode'],
                  p90_ttft_ns=r['p90_ttft'], p90_e2e_ns=r['p90_e2e'],
                  finish_ns=r['last_finish_ns']-r['first_send_ns'],
                  drain_ns=r['last_finish_ns']-r['last_send_ns'])
@@ -132,7 +143,7 @@ class Stream:
 
 
 def certificate(cell, sources, a):
-    if not cell['proof_domain'] or a.requests:
+    if not cell['proof_domain'] or cell['tiled'] or a.requests:
         return None
     for s in sources:
         if (s['chunk'] != cell['chunk'] or group(s) != group(cell)

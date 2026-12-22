@@ -16,6 +16,7 @@
 #include "chunk.hpp"
 #include "adaptive.hpp"
 #include "epoch.hpp"
+#include "tiles.hpp"
 #endif
 #ifdef RESIDENT
 #include "resident.hpp"
@@ -75,9 +76,9 @@ template<class T>void save(const string& file,const vector<T>& qs,i64 stop){
  out<<b;out.close();
 }
 
-template<class E> void one(const Input&a,Conf c,const string& path,double model){
+template<class E,class... Args> void one(const Input&a,Conf c,const string& path,double model,Args&&... args){
  auto init=Clock::now();
- E engine(a,c);
+ E engine(a,c,forward<Args>(args)...);
  auto start=Clock::now();
 #ifdef _WIN32
  ULONG64 begin_cycles,end_cycles;
@@ -92,11 +93,11 @@ template<class E> void one(const Input&a,Conf c,const string& path,double model)
  double thread_s=double(std::clock()-cpu)/CLOCKS_PER_SEC;
 #endif
  auto mid=Clock::now();
- Summary score;score.collect(a,engine.qs);
+ Summary score;if(!engine.m.rejected)score.collect(a,engine.qs);
  ostringstream grid;
  if(c.target[0])plan_grid(grid,a,engine.qs,c,score.p90);
  auto last=Clock::now();
- if(path!="-")save(path,engine.qs,c.timeout);
+ if(path!="-"&&!engine.m.rejected)save(path,engine.qs,c.timeout);
  double output=secs(last);
  auto &m=engine.m;
 #ifdef _WIN32
@@ -122,7 +123,7 @@ template<class E> void one(const Input&a,Conf c,const string& path,double model)
  o<<",\"registration\":"<<c.registration<<",\"jump\":"<<c.jump<<",\"suppress\":"<<c.suppress
   <<",\"failed\":"<<m.failed<<",\"wake_pub\":"<<m.wake_pub<<",\"blocked_rounds\":"<<m.blocked_rounds
   <<",\"gap\":"<<c.gap<<",\"cross\":"<<c.cross<<",\"ignored_pub\":"<<m.ignored_pub<<",\"idle_ns\":"<<m.idle_ns
-  <<",\"iterations\":"<<m.steps-m.skipped+m.jumps<<grid.str();
+  <<",\"iterations\":"<<([&](){if constexpr(requires{engine.physical;})return engine.physical;else return m.steps-m.skipped+m.jumps;})()<<grid.str();
 #ifdef STRONG
  if constexpr(requires{m.cross_pubs;})
   o<<",\"cross_pubs\":"<<m.cross_pubs<<",\"cross_jumps\":"<<m.cross_jumps<<",\"stop_wake\":"<<m.stop_wake
@@ -194,6 +195,7 @@ int main(int argc,char**argv){
  Conf opt{};
  string layout,join,cert;
  bool scan=false,registration_set=false;
+ int tiles_mask=-1;
  int pos=1,runs=1;
  for(int i=1;i<argc;i++){
   string s=argv[i];
@@ -202,6 +204,7 @@ int main(int argc,char**argv){
    runs=stoi(s.substr(7));
    if(runs<1)throw invalid_argument(s);
   }
+  else if(s.starts_with("--tiles="))tiles_mask=stoi(s.substr(8));
   else if(s=="--no-pure")opt.pure_jump=false;
   else if(s=="--no-mixed")opt.mixed_jump=false;
   else if(s.starts_with("--first-limit="))opt.first_limit=stoll(s.substr(14));
@@ -382,7 +385,20 @@ int main(int argc,char**argv){
 #endif
  bool stream=prefix=="stream";
  int np=0,nb=0,nc=0;
- auto more=[&](){return stream?bool(cin>>np>>nb>>nc>>prefix):true;};
+ i64 ordinal=0;
+ unique_ptr<tiles::Index> index;
+ if(tiles_mask>=0){
+  if(!stream||changing||!c.apc||a.ids||!a.widths.empty()||!a.size.empty()||argc>13||
+     modes.size()!=1||(modes[0]!=71&&modes[0]!=82))
+   throw invalid_argument("tiles require static private FCFS with synthetic clock and mode 71/82");
+  index=make_unique<tiles::Index>(a,tiles_mask&1,tiles_mask&2);
+ }
+ auto more=[&](){
+  if(!stream)return true;
+  if(!(cin>>np>>nb>>nc>>prefix))return false;
+  if(index&&!(cin>>ordinal))throw invalid_argument("tiles require an ordinal");
+  return true;
+ };
  for(int run=0;(stream||run<runs)&&more();++run)for(int grid=0;grid<(scan?4:1);++grid)for(int slots:lanes)for(int cap:caps)for(int mode:modes){
   if(stream){
    cap=np;c.batch=nb;c.chunk=nc?nc:INT_MAX;
@@ -401,6 +417,11 @@ int main(int argc,char**argv){
   if(mode==95||mode==96||mode==101||mode==102){
    c.fill=c.chunk==INT_MAX?3:0;
    c.mode=c.fill?58:(mode==95?85:mode==96?92:mode==101?93:102);
+  }
+  if(index){
+   one<tiles::Replay>(a,c,out,model,*index,ordinal);
+   cout.flush();
+   continue;
   }
   switch(c.mode){
    case 1: one<Reference8>(a,c,out,model);break;

@@ -9,16 +9,16 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from engine import CORE, Stream, absolute, certificate, group, resolve
+from engine import CORE, MEASURES, Stream, absolute, certificate, group, resolve
 from workload import AXES, bounds, candidates, digest, inspect, pack_csv
 
-VALID = ('complete', 'reused')
+VALID = ('complete', 'reused', 'tile_reuse')
 FIELDS = ('ordinal pages batch budget chunk policy status executed reason source proof_peak proof_free '
           'n done delivered p90_ttft_ns p90_e2e_ns first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
           'initial_hits hit preempt redo_tokens reprocessed computed admissions generated steps '
           'requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
           'peak_live min_free failed iterations jump_steps fill_rounds run_s kernel_cpu_s rss_kb '
-          'elapsed_s input_sha256 candidates').split()
+          'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 candidates').split()
 
 
 def save(path, data):
@@ -40,25 +40,32 @@ def choose(rows, limits, expected):
     best = min(feasible, key=rank, default=None)
     uncertain = [r for r in rows if r['status'] not in (*VALID, 'bound', 'early_reject')]
     unknown = len(rows) != expected or any(not best or rank(r) < rank(best) for r in uncertain)
+    unresolved = [r['ordinal'] for r in uncertain if r['status'] != 'unneeded']
     if best:
         best = {k:best[k] for k in (*AXES, 'ordinal','n','done','p90_ttft_ns','finish_ns','drain_ns','status')}
     return dict(decision='unknown' if unknown else 'optimal' if best else 'infeasible',
                 best=best, feasible_seen=len(feasible), candidates=expected,
+                unresolved=unresolved, missing=expected-len(rows),
                 limits_ns={'p90_ttft_ns': limits[0], limits[1]: limits[2]})
 
 
 def pick(path, limits):
     with path.open(encoding='utf-8-sig', newline='') as f:
         rows = list(csv.DictReader(f))
-    if not rows or any(r['status'] not in VALID for r in rows):
+    if not rows or any(r['status'] not in (*VALID,'failed','pending') for r in rows):
         raise ValueError('pick requires full metrics, not a decision log')
     if len({(r['input_sha256'], r['candidates']) for r in rows}) != 1:
         raise ValueError('inconsistent surfaces')
     if len({int(r['ordinal']) for r in rows}) != len(rows):
         raise ValueError('duplicate ordinal')
     for r in rows:
-        for k in (*AXES[:-1], 'ordinal', 'n', 'done', 'p90_ttft_ns', 'finish_ns', 'drain_ns'):
+        for k in (*AXES[:-1], 'ordinal'):
             r[k] = int(r[k])
+        if r['status'] in VALID:
+            for k in ('n','done','p90_ttft_ns','finish_ns','drain_ns'):
+                r[k] = int(r[k])
+            if r['done'] != r['n'] or r['n'] <= 0 or min(r['p90_ttft_ns'],r['finish_ns'],r['drain_ns']) < 0:
+                r['status'] = 'failed'
     return choose(rows, limits, int(rows[0]['candidates']))
 
 
@@ -89,7 +96,8 @@ def fingerprint(a, data, cells, trace, limits):
                 limits=list(limits) if limits else None)
 
 
-def reload_log(path, cells, requests):
+def reload_log(path, manifest, a):
+    cells = manifest['candidates']
     seen = {}
     expected = {c['ordinal']: c for c in cells}
     with path.open('rb+') as f:
@@ -100,12 +108,36 @@ def reload_log(path, cells, requests):
                 break
             r = json.loads(line)
             i = r['ordinal']
-            if i in seen or any(r[k] != v for k,v in expected[i].items()):
+            if i in seen or any(r[k] != v for k,v in expected[i].items() if k != 'fallback_reason'):
                 raise ValueError(f'invalid checkpoint row {i}')
-            if r['status'] not in (*VALID, 'early_reject', 'bound'):
+            if r['input_sha256'] != manifest['trace'] or r['candidates'] != len(cells):
+                raise ValueError(f'inconsistent checkpoint for {i}')
+            if r['status'] in VALID:
+                if (r['done'] != r['n'] or r['n'] != manifest['input']['requests']
+                        or r['delivered'] != manifest['input']['output_tokens']
+                        or min(r[k] for k in MEASURES if k != 'reprocessed') < 0):
+                    raise ValueError(f'incomplete checkpoint for {i}')
+                if r['tiled']:
+                    end = 0
+                    for offset, count, source, high, low, failed, evicted, now in r['proof']:
+                        owner = expected[source]
+                        if (offset != end or count <= 0 or source != i and source not in seen
+                                or owner['chunk'] != r['chunk'] or group(owner) != group(r)
+                                or not 0 < high <= r['batch'] <= owner['batch']
+                                or owner['pages'] > r['pages']
+                                or owner['pages'] < r['pages'] and (failed or evicted)):
+                            raise ValueError(f'invalid tile certificate for {i}')
+                        end += count
+                    if not r['rollbacks'] and end != r['n']:
+                        raise ValueError(f'incomplete tiles for {i}')
+                if r['status'] == 'reused':
+                    proof = certificate(expected[i], [seen[r['source']]], a)
+                    if not proof or any(r[k] != v for k,v in proof.items()):
+                        raise ValueError(f'unsupported reuse for {i}')
+            elif a.action != 'ask' or r['status'] not in ('early_reject', 'bound'):
                 raise ValueError(f'unexpected checkpoint status for {i}')
-            if requests and not (path.parent/f'requests_{i}.csv').is_file():
-                raise ValueError(f'missing request dump {i}')
+            if a.requests and digest(path.parent/f'requests_{i}.csv') != r['requests_sha256']:
+                raise ValueError(f'changed request dump {i}')
             seen[i] = r
     return seen
 
@@ -140,7 +172,7 @@ def execute(a, limits):
     if a.resume:
         if json.loads(frozen.read_text()) != manifest:
             raise ValueError('resume needs the same input, executable, driver, cells and settings')
-        seen = reload_log(journal, cells, a.requests)
+        seen = reload_log(journal, manifest, a)
     else:
         save(frozen, manifest)
         seen = {}
@@ -173,6 +205,8 @@ def execute(a, limits):
             nonlocal cutoff, writing
             begin = elapsed()
             r.update(elapsed_s=begin, input_sha256=manifest['trace'], candidates=len(cells))
+            if a.requests:
+                r['requests_sha256'] = digest(a.out/f"requests_{r['ordinal']}.csv")
             log.write(json.dumps(r, separators=(',', ':'))+'\n')
             seen[r['ordinal']] = r
             if r['proof_domain'] and r['status'] == 'complete':
@@ -235,9 +269,11 @@ def execute(a, limits):
         writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction='ignore')
         writer.writeheader()
         writer.writerows(rows)
-    fresh = [r for i,r in seen.items() if i not in prior and r['executed']]
-    stats.update(input=data, candidates=original, unique=len(cells), resumed=len(prior),
+    fresh = [r for i,r in seen.items() if i not in prior and 'run_s' in r]
+    stats.update(start_monotonic_s=start, input=data, candidates=original, unique=len(cells), resumed=len(prior),
                  executed=sum(r['executed'] for r in rows), states=Counter(r['status'] for r in rows),
+                 simulated_requests=sum(r.get('simulated_requests', r.get('done',0)) for r in fresh),
+                 tile_reused_requests=sum(r.get('reused_requests',0) for r in fresh if not r.get('rollbacks')),
                  workers=a.workers, affinity=sorted(os.sched_getaffinity(0)), system=platform.platform(),
                  preparation_s=prepared, process_s=process_end-prepared,
                  index_s=sum(s.index_s for s in streams), launches=sum(s.starts for s in streams),
