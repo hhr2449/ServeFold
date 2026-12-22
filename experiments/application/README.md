@@ -34,7 +34,7 @@ python3 "$app/select_views.py" --extended --out "$work" --pilot "$pilot"
 python3 "$app/validate.py" --out "$work" --transfer out/input/transfer/qwen_10000.kvt
 ~~~
 
-The extension evaluates the 8,960 remaining ordinals. `extended/surface.csv` merges both runs for offline lookup. The elapsed column is blank in the merged file because the runs have different time origins. `validate.py` freezes all distinct recommendations, checks the specified development boundaries and replays the recommendations unchanged on the next window. Each selected configuration is compared against the per-round reference using all eight request fields.
+The extension evaluates the 8,960 remaining ordinals. `extended/surface.csv` merges both runs for offline lookup. The elapsed column is blank in the merged file because the runs have different time origins. The merger verifies the two manifests apart from the candidate lists and records both source identities. The application compares completed ask rows with the primary surface and checks any early rejection against its exact feasibility. `validate.py` freezes all distinct recommendations, checks the specified development boundaries and replays the recommendations unchanged on the next window. Each selected configuration is compared against the per-round reference using all eight request fields.
 
 ## Separate diagnosis and figures
 

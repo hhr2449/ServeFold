@@ -1,6 +1,8 @@
 """Offline identification of tuning gains and boundary cases. No additional simulations."""
 import argparse
 import csv
+import hashlib
+import json
 from fractions import Fraction
 from pathlib import Path
 from bench import load, metrics, save, table
@@ -12,7 +14,8 @@ FIELDS = ("ordinal", *AXES, *OUTCOMES)
 
 
 def feasible(r, thresholds):
-    return r["done"] == r["n"] and all(r[k] <= v for k, v in thresholds.items())
+    return (r["status"] in ("complete", "reused") and r["done"] == r["n"]
+            and all(r[k] <= v for k, v in thresholds.items()))
 
 
 def full(path, expected, digest):
@@ -64,7 +67,12 @@ def identify(out, pilot, extended):
         for r in full(out/"coarse", GROUPS["coarse"], digest).values():
             same(r, primary[r["ordinal"]])
         for r in metrics(out/"ask"):
-            same(r, primary[r["ordinal"]])
+            ref = primary[r["ordinal"]]
+            if r["status"] in ("bound", "early_reject"):
+                if feasible(ref, bounds):
+                    raise ValueError(f"false rejection of {r['ordinal']}")
+            else:
+                same(r, ref)
     baseline = primary[target["ordinal"]]
     winners = {"default": baseline}
     view_table = []
@@ -113,11 +121,25 @@ def identify(out, pilot, extended):
         verify -= {r["ordinal"] for r in load(prior/"validate.json")}
         # Preserve provenance of each run's elapsed time in the source tables.
         # Combined rows are for lookup only.
-        with (out/"primary/surface.csv").open() as f1, (out/"delta/surface.csv").open() as f2:
-            records = list(csv.DictReader(f1)) + list(csv.DictReader(f2))
-        for r in records:
-            r.update(candidates=len(MASTER), elapsed_s="")
-        table(result/"surface.csv", sorted(records, key=lambda r: int(r["ordinal"])))
+        manifests = [load(out/part/"manifest.json") for part in ("primary","delta")]
+        sources = [hashlib.sha256(json.dumps(m, sort_keys=True).encode()).hexdigest() for m in manifests]
+        for manifest in manifests:
+            del manifest["candidates"]
+        if manifests[0] != manifests[1]:
+            raise ValueError("incompatible experiments for extended lookup")
+        merged = dict(manifests[0], sources=sources, candidates=MASTER)
+        save(result/"manifest.json", merged)
+        identity = hashlib.sha256(json.dumps(merged, sort_keys=True).encode()).hexdigest()
+        with (out/"primary/surface.csv").open() as f:
+            fields = next(csv.reader(f))
+        if "experiment_id" not in fields:
+            fields.append("experiment_id")
+        records = []
+        for i in sorted(all_rows):
+            row = {k: all_rows[i].get(k, "") for k in fields}
+            row.update(candidates=len(MASTER), elapsed_s="", experiment_id=identity)
+            records.append(row)
+        table(result/"surface.csv", records)
     save(result/"validate.json", [MASTER[i] for i in sorted(verify)])
     save(result/"transfer.json", [MASTER[i] for i in sorted(used)])
     print((result/"views.csv").read_text())
