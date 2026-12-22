@@ -27,10 +27,43 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
  using Span=kv9::Span<i64,P>;
  Span span[64];
  i64 due[64];
+#ifdef REQUEST_OFFSETS
+ // E5 control for mode 73. Store the start of a pause per request slot.
+ // Only transitions change its expiration. The aggregate histogram and
+ // min-expiry summary, grants, fallback and tail victims remain shared.
+ i64 frozen[64]{};
+ uint64_t asleep=0;
+ static uint64_t range_mask(int i,int n){
+  return (~uint64_t(0)>>(64-n))<<i;
+ }
+ void freeze(int i,int n){
+  auto mask=range_mask(i,n);
+  for(auto set=mask&~asleep;set;set&=set-1){
+   frozen[countr_zero(set)]=m.steps;
+#ifdef CHUNK_DIAG
+   ++obs.entered;
+#endif
+  }
+  asleep|=mask;
+ }
+ void resume(uint64_t mask){
+  for(auto set=mask&asleep;set;set&=set-1){
+   int i=countr_zero(set);
+   due[i]+=m.steps-frozen[i];
+#ifdef CHUNK_DIAG
+   ++obs.resumed;
+#endif
+  }
+  asleep&=~mask;
+ }
+#endif
  uint64_t starts=0;
  static uint64_t bit(int i){return uint64_t(1)<<i;}
  bool begins(int i)const{return starts&bit(i);}
  i64 due_at(int k,int i)const{
+#ifdef REQUEST_OFFSETS
+  if(asleep&bit(i))return due[i]+m.steps-frozen[i];
+#endif
   if constexpr(Dynamic)return due[i]+span[k].shift;
   else return due[i];
  }
@@ -51,6 +84,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
  }
 #ifdef CHUNK_DIAG
  struct Diagnostic{
+  i64 entered=0,resumed=0;
   i64 restored_rows=0,remin=0;
   i64 pause_members=0,single_pause=0,small_pause=0,partial_width=0;
   i64 target_partial=0,target_width=0,target_frozen=0,target_pause_rows=0;
@@ -65,6 +99,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    SPAN_FIELD(consumes);SPAN_FIELD(paid);
    SPAN_FIELD(compacted);SPAN_FIELD(scanned);
    SPAN_FIELD(restored_rows);SPAN_FIELD(remin);
+   SPAN_FIELD(entered);SPAN_FIELD(resumed);
    SPAN_FIELD(pause_members);SPAN_FIELD(single_pause);SPAN_FIELD(small_pause);SPAN_FIELD(partial_width);
    SPAN_FIELD(target_partial);SPAN_FIELD(target_width);SPAN_FIELD(target_frozen);SPAN_FIELD(target_pause_rows);
 #undef SPAN_FIELD
@@ -82,6 +117,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   auto &r=qs[id];
   if(k>=0&&k+span[k].n==tail+1){
    assert(k>=cursor);
+#ifdef REQUEST_OFFSETS
+   resume(bit(tail));
+#endif
    restore(tail);
    auto &v=span[k];v.remove(r.c,m.steps);
    if(k==cursor){
@@ -91,7 +129,12 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    if(!v.n)starts^=bit(k);
    else if(v.first_due==due_at(k,tail)){
     CHUNK_COUNT(remin+=v.n);
+#ifdef REQUEST_OFFSETS
+    v.first_due=INT64_MAX;
+    for(int j=k;j<tail;++j)v.first_due=min(v.first_due,due_at(k,j));
+#else
     v.first_due=*min_element(due+k,due+tail)+v.shift;
+#endif
    }
    ++m.group_victims;
   }else{CHUNK_COUNT(dynamic_victims++);}
@@ -121,6 +164,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
  void settle(){
   int w=0,last=-1,n=live.size();
   uint64_t rebuilt=0;
+#ifdef REQUEST_OFFSETS
+  uint64_t relocated=0;
+#endif
   for(int i=0;i<n;){
    if(begins(i)){
     auto &v=span[i];int stop=i+v.n;
@@ -141,6 +187,12 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
     }
     int len=v.n;
     if(len){
+#ifdef REQUEST_OFFSETS
+     // A span with a due member has been paid and cannot be asleep.
+     auto held=asleep&range_mask(i,len);
+     relocated|=held>>(i-w);
+     if(held&&w!=i)std::move(frozen+i,frozen+i+len,frozen+w);
+#endif
      if(w!=i){
       CLOCK9(auto compact9=meter9.enter(8);)
       CHUNK_COUNT(compacted+=len);
@@ -180,6 +232,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    live[w++]=j;
   }
   live.resize(w);starts=rebuilt;
+#ifdef REQUEST_OFFSETS
+  asleep=relocated;
+#endif
  }
  struct Bill{
   i64 dt=5000000,ctx=0,pairs=0;
@@ -213,6 +268,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   i64 no_settle=0,saved_explicit=0,saved_starts=0;
  } dyn;
  void detach(int i){
+#ifdef REQUEST_OFFSETS
+  resume(range_mask(i,span[i].n));
+#endif
   int stop=i+span[i].n;
   for(int j=i;j<stop;++j)restore(j);
   starts^=bit(i);dyn.expanded+=stop-i;
@@ -244,6 +302,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    }
    if(begins(s)){
     if constexpr(Dynamic)++dyn.paid_spans;
+#ifdef REQUEST_OFFSETS
+    if(asleep)resume(range_mask(s,span[s].n));
+#endif
     pay(s,ids,pure);
     auto &v=span[s];
     if(!v.n)break;
@@ -288,7 +349,13 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
     if(m.steps>=16&&m.steps<32){++obs.target_frozen;obs.target_pause_rows+=span[k].n;}
 #endif
     if(cfg.mode==77)detach(k);
-    else span[k].pause();
+    else {
+     span[k].pause();
+#ifdef REQUEST_OFFSETS
+     freeze(k,span[k].n);
+     span[k].shift=0;
+#endif
+    }
     ++dyn.pause_ranges;
    }
    CLOCK9(meter9.leave(5,pause9);)
@@ -321,6 +388,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    }
   }
   assert(!live.empty());
+  m.observe(live.size(),pool.freeN);
   ++m.steps;m.computed+=cfg.budget-room;m.pure+=pure;m.visits+=s;
   m.group_step+=grouped;m.generated+=grouped;
   bool show=cfg.dump==1||cfg.dump==2||(cfg.dump==3&&(!pure||finishing));
@@ -399,6 +467,9 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    cout<<"S "<<m.steps+t<<" "<<m.now+cost(t-1)<<" "<<left;
    display(t);cout<<" F "<<left<<" "<<m.now+cost(t)<<"\n";
   }
+#ifdef REQUEST_OFFSETS
+  if(asleep)resume(asleep);
+#endif
   pool.consume(need(k));
   for(int i=0;i<b;){
    if(begins(i)){i+=span[i].n;continue;}

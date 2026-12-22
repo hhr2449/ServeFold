@@ -43,7 +43,10 @@ def resolve(a, data, cell):
         raise ValueError('select an array or span engine for individual jump switches')
     domain = bool(private and data['apc'] and not dynamic and not a.profile and mode in ARRAY)
     tiled = a.tiles and domain and mode in (71,82)
+    width_domain = bool((a.shared_width or a.policy_reuse) and not private and data['apc'] and not data['tree_rows']
+                        and not a.epoch and mode in ('auto',73))
     return dict(cell, backend=mode, requested_engine=a.engine, dispatch_reason=reason,
+                width_domain=width_domain,
                 fallback_reason='tiles_unsupported' if a.tiles and not tiled else '',
                 proof_domain=domain, tiled=tiled)
 
@@ -143,20 +146,37 @@ class Stream:
 
 
 def certificate(cell, sources, a):
-    if not cell['proof_domain'] or cell['tiled'] or a.requests:
+    if not (cell['proof_domain'] or cell['width_domain']) or cell['tiled'] or a.requests:
         return None
     for s in sources:
-        if (s['chunk'] != cell['chunk'] or group(s) != group(cell)
-                or s['status'] != 'complete' or not s['proof_domain']):
+        if (s['chunk'] != cell['chunk'] or s['budget'] != cell['budget']
+                or s['status'] != 'complete' or not (s['proof_domain'] or s['width_domain'])):
             continue
         narrow = s['batch'] != cell['batch']
         grow = s['pages'] != cell['pages']
-        if narrow and (a.no_batch_reuse or not 0 < s['peak_live'] <= cell['batch'] < s['batch']):
+        changed = s['policy'] != cell['policy']
+        if changed:
+            # With no independent chunk limit any unfinished prompt uses
+            # the entire remaining budget and is last. For smaller chunks,
+            # a decode-first source must have performed no reordering.
+            if not (a.policy_reuse and s['width_domain'] and cell['width_domain']):
+                continue
+            unlimited = not cell['chunk'] or cell['chunk'] >= cell['budget']
+            if not unlimited and not (s['policy']=='decode_first' and s['reorders']==0):
+                continue
+        if narrow and cell['width_domain'] and not a.shared_width:
+            continue
+        # When H<B the source never reached the width cap.
+        # A larger cap cannot introduce a first difference either.
+        if grow and not cell['proof_domain']:
+            continue
+        if narrow and (a.no_batch_reuse or not 0 < s['peak_live'] <= cell['batch']
+                       or cell['batch'] > s['batch'] == s['peak_live']):
             continue
         if grow and (a.no_capacity_reuse or s['pages'] >= cell['pages'] or s['min_free'] < 0
                      or s['failed'] or s['preempt']):
             continue
         return dict(cell, **{k:s[k] for k in MEASURES}, status='reused', executed=False,
-                    source=s['ordinal'], reason='+'.join(k for k,v in [('width',narrow),('capacity',grow)] if v),
+                    source=s['ordinal'], reason='+'.join(k for k,v in [('policy',changed),('width',narrow),('capacity',grow)] if v),
                     proof_peak=s['peak_live'], proof_free=s['min_free'])
     return None

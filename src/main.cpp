@@ -423,6 +423,9 @@ int main(int argc,char**argv){
    cout.flush();
    continue;
   }
+#ifdef REQUEST_OFFSETS
+  if(c.mode!=73)throw invalid_argument("individual pause experiment requires mode 73");
+#endif
   switch(c.mode){
    case 1: one<Reference8>(a,c,out,model);break;
    case 71: case 82: case 83: case 84: case 85: case 86: case 87: case 90: case 91: case 97: case 98: case 99: case 100: one<Array8>(a,c,out,model);break;

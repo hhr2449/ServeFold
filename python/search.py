@@ -1,5 +1,6 @@
 """Canonical decision order, bounded streaming search and reusable evidence."""
 import csv
+import hashlib
 import json
 import os
 import platform
@@ -18,7 +19,7 @@ FIELDS = ('ordinal pages batch budget chunk policy status executed reason source
           'initial_hits hit preempt redo_tokens reprocessed computed admissions generated steps '
           'requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
           'peak_live min_free failed iterations jump_steps fill_rounds run_s kernel_cpu_s rss_kb '
-          'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 candidates').split()
+          'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 experiment_id candidates').split()
 
 
 def save(path, data):
@@ -54,7 +55,7 @@ def pick(path, limits):
         rows = list(csv.DictReader(f))
     if not rows or any(r['status'] not in (*VALID,'failed','pending') for r in rows):
         raise ValueError('pick requires full metrics, not a decision log')
-    if len({(r['input_sha256'], r['candidates']) for r in rows}) != 1:
+    if len({(r['input_sha256'], r['experiment_id'], r['candidates']) for r in rows}) != 1:
         raise ValueError('inconsistent surfaces')
     if len({int(r['ordinal']) for r in rows}) != len(rows):
         raise ValueError('duplicate ordinal')
@@ -96,7 +97,7 @@ def fingerprint(a, data, cells, trace, limits):
                 limits=list(limits) if limits else None)
 
 
-def reload_log(path, manifest, a):
+def reload_log(path, manifest, a, experiment_id):
     cells = manifest['candidates']
     seen = {}
     expected = {c['ordinal']: c for c in cells}
@@ -110,7 +111,8 @@ def reload_log(path, manifest, a):
             i = r['ordinal']
             if i in seen or any(r[k] != v for k,v in expected[i].items() if k != 'fallback_reason'):
                 raise ValueError(f'invalid checkpoint row {i}')
-            if r['input_sha256'] != manifest['trace'] or r['candidates'] != len(cells):
+            if (r['input_sha256'] != manifest['trace'] or r['candidates'] != len(cells)
+                    or r['experiment_id'] != experiment_id):
                 raise ValueError(f'inconsistent checkpoint for {i}')
             if r['status'] in VALID:
                 if (r['done'] != r['n'] or r['n'] != manifest['input']['requests']
@@ -167,12 +169,13 @@ def execute(a, limits):
         raise ValueError('APC contradicts the KVT1 header')
     cells = [resolve(a, data, c) for c in grid]
     manifest = fingerprint(a, data, cells, trace, limits)
+    experiment_id = hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
     frozen = a.out/'manifest.json'
     journal = a.out/'metrics.jsonl'
     if a.resume:
         if json.loads(frozen.read_text()) != manifest:
             raise ValueError('resume needs the same input, executable, driver, cells and settings')
-        seen = reload_log(journal, manifest, a)
+        seen = reload_log(journal, manifest, a, experiment_id)
     else:
         save(frozen, manifest)
         seen = {}
@@ -186,10 +189,14 @@ def execute(a, limits):
     prepared = elapsed()
     streams = [Stream(a, data, trace, limits) for _ in range(a.workers)]
     stats = dict(peak_rss_kib=rss('self'))
+    def proof_key(c):
+        key = c['budget'] if c['width_domain'] and a.policy_reuse else group(c)
+        return key, c['chunk'], c['pages'] if c['width_domain'] else None
+
     sources = defaultdict(list)
     for r in seen.values():
-        if r['proof_domain'] and r['status'] == 'complete':
-            sources[group(r)].append(r)
+        if (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete':
+            sources[proof_key(r)].append(r)
     cutoff = min((rank(r) for r in seen.values() if ask and satisfies(r, limits)), default=None)
     todo = [c for c in cells if c['ordinal'] not in seen]
     if ask:
@@ -204,13 +211,13 @@ def execute(a, limits):
         def record(r):
             nonlocal cutoff, writing
             begin = elapsed()
-            r.update(elapsed_s=begin, input_sha256=manifest['trace'], candidates=len(cells))
+            r.update(elapsed_s=begin, input_sha256=manifest['trace'], experiment_id=experiment_id, candidates=len(cells))
             if a.requests:
                 r['requests_sha256'] = digest(a.out/f"requests_{r['ordinal']}.csv")
             log.write(json.dumps(r, separators=(',', ':'))+'\n')
             seen[r['ordinal']] = r
-            if r['proof_domain'] and r['status'] == 'complete':
-                sources[group(r)].append(r)
+            if (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete':
+                sources[proof_key(r)].append(r)
             if ask and satisfies(r, limits) and (cutoff is None or rank(r) < cutoff):
                 cutoff = rank(r)
             writing += elapsed()-begin
@@ -222,7 +229,7 @@ def execute(a, limits):
                     return dict(c, status='bound', executed=False, reason='private_clock',
                                 ttft_bound=x, absolute_end_bound=y)
             if not (a.no_batch_reuse and a.no_capacity_reuse):
-                return certificate(c, sources[group(c)], a)
+                return certificate(c, sources[proof_key(c)], a)
 
         try:
             with ThreadPoolExecutor(max_workers=a.workers) as pool:
@@ -264,7 +271,7 @@ def execute(a, limits):
         else:
             state = 'unneeded' if cutoff and rank(c) > cutoff else 'pending'
             rows.append(dict(c, status=state, executed=False, candidates=len(cells),
-                             input_sha256=manifest['trace']))
+                             input_sha256=manifest['trace'], experiment_id=experiment_id))
     with (a.out/('decision.csv' if ask else 'surface.csv')).open('w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction='ignore')
         writer.writeheader()

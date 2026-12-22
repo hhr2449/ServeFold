@@ -47,7 +47,7 @@ def main():
         s.add_argument('--epoch', help='alternate H,budget,chunk every H logical rounds')
         for flag in ('step','no-pure','no-mixed'):
             s.add_argument('--'+flag, action='store_true')
-        s.set_defaults(workers=1, tiles=False, resume=False, seconds=None, requests=False,
+        s.set_defaults(workers=1, tiles=False, shared_width=False, policy_reuse=False, resume=False, seconds=None, requests=False,
                        no_batch_reuse=False, no_capacity_reuse=False, no_early=False)
         if name != 'ask':
             s.add_argument('--requests', action='store_true')
@@ -63,6 +63,8 @@ def main():
             s.add_argument('--workers', type=int, choices=range(1,9), default=1)
             s.add_argument('--resume', action='store_true')
             s.add_argument('--seconds', type=float, help='soft deadline at wave boundaries')
+            s.add_argument('--policy-reuse', action='store_true', help='reuse shared traces when policy orders coincide')
+            s.add_argument('--shared-width', action='store_true', help='certify equivalent batch widths on external shared traces')
             s.add_argument('--tiles', action='store_true', help='try certified subtraces on private static FCFS')
             s.add_argument('--no-batch-reuse', action='store_true')
             s.add_argument('--no-capacity-reuse', action='store_true')
