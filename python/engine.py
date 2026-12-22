@@ -72,7 +72,9 @@ def command(a, data, cell, trace, limits):
         cmd.append('--no-mixed')
     if a.step:
         cmd.append('--step')
-    if limits and not a.no_early and mode in ARRAY and not data['tree_rows']:
+    if limits and not a.no_early and mode not in (0,1) and not data['tree_rows']:
+        if not a.issued_only and not cell['tiled']:
+            cmd.append('--deadlines')
         cmd.extend([f'--first-limit={limits[0]}', f'--end-limit={absolute(data, limits)}'])
     return cmd
 
@@ -125,12 +127,16 @@ class Stream:
         simulated = r.get('simulated_requests', r['n'])
         if cell['tiled'] and r['rollbacks']:
             cell = dict(cell, fallback_reason='cut_overlap')
+        if cell['tiled'] and not r['rollbacks']:
+            for k in ('peak_live', 'min_free', 'failed'):
+                r.pop(k)
         if r['rejected']:
-            return dict(cell, **{k: r[k] for k in ('mode','misses','steps','iterations','done','n',
+            return dict(cell, **{k: r[k] for k in ('mode','misses','expired','cursor','steps','iterations','done','n',
                         'run_s','kernel_cpu_s','rss_kb','fill_rounds','jump_steps','virtual_ns','simulated_requests',
                         'reused_requests','capacity_requests','rollbacks','proof','fill_visits','fill_runs') if k in r},
                         status='early_reject', executed=bool(simulated), resolved_engine=r['mode'],
-                        reason='ttft' if r['misses'] > r['n']//10 else 'clock')
+                        reason='ttft' if r['misses'] > r['n']//10 else
+                               'overdue' if r['expired'] > r['n']//10 else 'clock')
         if r['done'] != self.data['requests'] or r['delivered'] != self.data['output_tokens']:
             raise RuntimeError(f'incomplete output for {cell}')
         if self.a.requests:

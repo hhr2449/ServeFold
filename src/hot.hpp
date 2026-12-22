@@ -329,6 +329,7 @@ struct HotEngine : Engine<Memory,limit,guard,Kind> {
 #endif
  void run(){
   while(true){
+   if(this->reject_query())return;
    BOOK(book.step=m.steps);
    PHASE(client);
    if(live.empty()&&wait.empty()){
@@ -339,12 +340,13 @@ struct HotEngine : Engine<Memory,limit,guard,Kind> {
    PHASE(scheduler);MARK(jump);
    if(cfg.jump){
     if(cfg.fill&&prefill()){
+     m.observe(live.size(),pool.freeN);
 #ifdef AUDIT
      if(cfg.dump==4)snapshot();
 #endif
      continue;
     }
-    if(cfg.dump!=2&&jump())continue;
+    if(cfg.dump!=2&&jump()){m.observe(live.size(),pool.freeN);continue;}
    }
    PHASE(scheduler);
    if(cfg.dump)step<true>();else step<false>();

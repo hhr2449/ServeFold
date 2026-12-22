@@ -15,7 +15,8 @@ struct Stats {
   peak_live=max(peak_live,active);
   min_free=min(min_free,free_pages);
  }
- i64 misses=0;
+ i64 misses=0,expired=0;
+ size_t cursor=0;
  bool rejected=false;
  i64 initial_hits=0,reprocessed=0,redo_tokens=0;
  void end_lease(Req&r){
@@ -159,6 +160,22 @@ struct Engine {
 #else
   return in.rows[j].d;
 #endif
+ }
+ // Only external arrivals in timestamp order are eligible. At a committed
+ // boundary a passed deadline is final even for an unadmitted request.
+ bool reject_query(){
+  if(cfg.first_limit==INT64_MAX&&cfg.end_limit==INT64_MAX)return false;
+  const auto allowed=i64(qs.size()/10);
+  if(cfg.deadlines){
+   while(m.cursor<qs.size()){
+    auto j=m.cursor;
+    if(m.now-in.rows[j].ts<=cfg.first_limit)break;
+    m.expired+=qs[j].first<0||qs[j].first-in.rows[j].ts>cfg.first_limit;
+    ++m.cursor;
+   }
+  }
+  m.rejected=m.now>cfg.end_limit||max(m.misses,m.expired)>allowed;
+  return m.rejected;
  }
  bool blocked=false;
  int gap_key=-1,gap_depth=-1;
@@ -584,7 +601,7 @@ struct Engine {
   for(int i=represented;i<(int)live.size();i++){
    int j=live[i];auto &r=qs[j];auto &a=in.rows[j];
    if(i<s&&r.c==a.p+r.out){
-    if(!r.out){r.first=m.now;}
+    if(!r.out){r.first=m.now;m.misses+=m.now-r.ts>cfg.first_limit;}
     r.out++;m.generated++;
     if(r.out==target(j)){
      r.end=m.now;m.done++;

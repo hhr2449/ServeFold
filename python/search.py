@@ -15,7 +15,7 @@ from workload import AXES, bounds, candidates, digest, inspect, pack_csv
 
 VALID = ('complete', 'reused', 'tile_reuse')
 FIELDS = ('ordinal pages batch budget chunk policy status executed reason source proof_peak proof_free '
-          'n done delivered p90_ttft_ns p90_e2e_ns first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
+          'n done delivered p90_ttft_ns p90_e2e_ns p90_queue_ns p90_tpot_numerator_ns p90_tpot_denominator first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
           'initial_hits hit preempt redo_tokens reprocessed computed admissions generated steps '
           'requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
           'peak_live min_free failed iterations jump_steps fill_rounds run_s kernel_cpu_s rss_kb '
@@ -151,6 +151,8 @@ def grant(c):
 def execute(a, limits):
     start, cpu0 = time.perf_counter(), cpu()
     elapsed = lambda: time.perf_counter()-start
+    if not CORE.is_file():
+        raise ValueError('run make in the ServeFold source directory first')
     original, grid = candidates(a)
     a.out.mkdir(parents=True, exist_ok=a.resume)
     trace = a.trace.resolve()
@@ -228,7 +230,7 @@ def execute(a, limits):
                 if x > limits[0] or y > absolute(data, limits):
                     return dict(c, status='bound', executed=False, reason='private_clock',
                                 ttft_bound=x, absolute_end_bound=y)
-            if not (a.no_batch_reuse and a.no_capacity_reuse):
+            if a.policy_reuse or not (a.no_batch_reuse and a.no_capacity_reuse):
                 return certificate(c, sources[proof_key(c)], a)
 
         try:
@@ -285,6 +287,7 @@ def execute(a, limits):
                  preparation_s=prepared, process_s=process_end-prepared,
                  index_s=sum(s.index_s for s in streams), launches=sum(s.starts for s in streams),
                  kernel_s=sum(r['run_s'] for r in fresh), kernel_cpu_s=sum(r['kernel_cpu_s'] for r in fresh),
+                 rss_scope='simultaneous /proc RSS sampled at wave boundaries',
                  native_peak_kib=max((r['rss_kb'] for r in fresh), default=0),
                  write_s=writing+elapsed()-process_end, cpu_s=cpu()-cpu0, elapsed_s=elapsed())
     if ask:

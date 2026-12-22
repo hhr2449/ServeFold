@@ -218,7 +218,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    }
    int j=live[i++];auto &r=qs[j];auto &a=in.rows[j];
    if(r.c==a.p+r.out){
-    if(!r.out){r.first=m.now;}
+    if(!r.out){r.first=m.now;m.misses+=m.now-r.ts>cfg.first_limit;}
     ++r.out;++m.generated;
     if(r.out==target(j)){finish(j);continue;}
    }
@@ -493,6 +493,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
 #endif
  void run(){
   while(true){
+   if(this->reject_query())return;
    if(live.empty()&&wait.empty()){
     auto e=next();if(e.second<0)break;
     i64 time=max(m.now,e.first);m.idle_ns+=time-m.now;m.now=time;
@@ -500,7 +501,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    // A span only contains rows with floor(c/P)>=shared at entry.
    // observe_depth's min(shared,c/P) therefore stays exact even before restore.
    drain();
-   if(cfg.jump&&cfg.dump!=2&&jump())continue;
+   if(cfg.jump&&cfg.dump!=2&&jump()){m.observe(live.size(),pool.freeN);continue;}
    step();
 #ifdef AUDIT
    if(cfg.dump==2)snapshot();

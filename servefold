@@ -69,7 +69,9 @@ def main():
             s.add_argument('--no-batch-reuse', action='store_true')
             s.add_argument('--no-capacity-reuse', action='store_true')
         if name == 'ask':
-            s.add_argument('--no-early', action='store_true')
+            early = s.add_mutually_exclusive_group()
+            early.add_argument('--no-early', action='store_true')
+            early.add_argument('--issued-only', action='store_true', help='count only issued first tokens for TTFT rejection')
             s.add_argument('--no-bound', action='store_true')
     a = p.parse_args()
     try:

@@ -39,13 +39,21 @@ vector<int> ints(const char* arg){
 struct Summary {
  i64 delivered=0,cancel=0,p90=-1,late=-1;
  i64 first_send=INT64_MAX,last_send=0,last_finish=0;
- template<class T> void collect(const Input& a,const vector<T>& qs){
+ i64 queue=-1,tpot_sum=0,tpot_count=0;
+ template<class T> void collect(const Input& a,const vector<T>& qs,bool details){
+  vector<i64> waiting;
+  vector<pair<i64,i64>> tpot;
   vector<i64> ttft,e2e;
   for(auto &r:qs){
    if(r.end>=0){
     first_send=min(first_send,r.ts);last_send=max(last_send,r.ts);
     last_finish=max(last_finish,r.end);
-    delivered+=a.rows[r.id].d;
+    int d=a.rows[r.id].d;
+    delivered+=d;
+    if(details){
+     waiting.push_back(r.admit-r.ts);
+     if(d>1)tpot.emplace_back(r.end-r.first,d-1);
+    }
     ttft.push_back(r.first-r.ts);e2e.push_back(r.end-r.ts);
    }else if(r.ts>=0)cancel++;
   }
@@ -55,6 +63,14 @@ struct Summary {
    nth_element(v.begin(),it,v.end());return *it;
   };
   p90=p(ttft);late=p(e2e);
+  if(details)queue=p(waiting);
+  if(!tpot.empty()){
+   auto it=tpot.begin()+(tpot.size()*9-1)/10;
+   nth_element(tpot.begin(),it,tpot.end(),[](auto a,auto b){
+    return __int128(a.first)*b.second<__int128(b.first)*a.second;
+   });
+   tpot_sum=it->first;tpot_count=it->second;
+  }
  }
 };
 template<class T>void save(const string& file,const vector<T>& qs,i64 stop){
@@ -93,7 +109,7 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
  double thread_s=double(std::clock()-cpu)/CLOCKS_PER_SEC;
 #endif
  auto mid=Clock::now();
- Summary score;if(!engine.m.rejected)score.collect(a,engine.qs);
+ Summary score;if(!engine.m.rejected)score.collect(a,engine.qs,path!="-");
  ostringstream grid;
  if(c.target[0])plan_grid(grid,a,engine.qs,c,score.p90);
  auto last=Clock::now();
@@ -115,11 +131,14 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
   <<",\"first_send_ns\":"<<score.first_send<<",\"last_send_ns\":"<<score.last_send
   <<",\"last_finish_ns\":"<<score.last_finish<<",\"rejected\":"<<m.rejected
   <<",\"peak_live\":"<<m.peak_live<<",\"min_free\":"<<(m.min_free==INT_MAX?-1:m.min_free)
-  <<",\"misses\":"<<m.misses
+  <<",\"misses\":"<<m.misses<<",\"expired\":"<<m.expired<<",\"cursor\":"<<m.cursor
   <<",\"p90_ttft\":"<<score.p90<<",\"p90_e2e\":"<<score.late
   <<",\"pure\":"<<m.pure<<",\"jumps\":"<<m.jumps<<",\"jump_steps\":"<<m.skipped
   <<",\"visits\":"<<m.visits<<",\"stops\":"<<m.stops<<",\"checks\":"<<m.checks
   <<",\"guards\":"<<m.guards<<",\"avoided\":"<<m.avoided;
+ if(score.queue>=0)o<<",\"p90_queue_ns\":"<<score.queue;
+ if(score.tpot_count)o<<",\"p90_tpot_numerator_ns\":"<<score.tpot_sum
+                       <<",\"p90_tpot_denominator\":"<<score.tpot_count;
  o<<",\"registration\":"<<c.registration<<",\"jump\":"<<c.jump<<",\"suppress\":"<<c.suppress
   <<",\"failed\":"<<m.failed<<",\"wake_pub\":"<<m.wake_pub<<",\"blocked_rounds\":"<<m.blocked_rounds
   <<",\"gap\":"<<c.gap<<",\"cross\":"<<c.cross<<",\"ignored_pub\":"<<m.ignored_pub<<",\"idle_ns\":"<<m.idle_ns
@@ -205,6 +224,7 @@ int main(int argc,char**argv){
    if(runs<1)throw invalid_argument(s);
   }
   else if(s.starts_with("--tiles="))tiles_mask=stoi(s.substr(8));
+  else if(s=="--deadlines")opt.deadlines=true;
   else if(s=="--no-pure")opt.pure_jump=false;
   else if(s=="--no-mixed")opt.mixed_jump=false;
   else if(s.starts_with("--first-limit="))opt.first_limit=stoll(s.substr(14));
@@ -306,6 +326,7 @@ int main(int argc,char**argv){
  Conf c{1000000,0,number(6,64),number(7,8192),number(8,1),number(9,0),0,number(10,0)};
  auto lanes=ints(argv[4]);c.lanes=lanes.front();
  c.pure_jump=opt.pure_jump;c.mixed_jump=opt.mixed_jump;
+ c.deadlines=opt.deadlines;
  c.first_limit=opt.first_limit;c.end_limit=opt.end_limit;
  c.chunk=opt.chunk;
  c.fill=opt.fill;
@@ -357,6 +378,7 @@ int main(int argc,char**argv){
  if(find(modes.begin(),modes.end(),32)!=modes.end()&&cert.empty())throw invalid_argument("mode 32 requires --cert=");
 #endif
  a.plan(c.registration==Conf::DAG);
+ if(c.deadlines&&!a.size.empty())throw invalid_argument("deadline order requires external arrivals");
 #ifdef STRONG
  if(!layout.empty()){
   for(int m:modes)if(m!=26&&m!=30)throw invalid_argument("layout requires S1/S2");

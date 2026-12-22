@@ -36,6 +36,7 @@ struct Adaptive:HotEngine<FrontPool,Histogram,OnFailure,Kind>{
  template<bool grouped> bool epoch(){
   int width=0,sampled=0;
   while(true){
+   if(this->reject_query())return false;
    if(live.empty()&&wait.empty()){
     auto e=next();if(e.second<0)return false;
     i64 t=max(m.now,e.first);m.idle_ns+=t-m.now;m.now=t;
@@ -43,12 +44,13 @@ struct Adaptive:HotEngine<FrontPool,Histogram,OnFailure,Kind>{
    if constexpr(grouped)Core::drain();else Hot::drain();
    if(cfg.jump){
     if(cfg.fill&&(grouped?Core::prefill():Hot::prefill())){
+     m.observe(live.size(),pool.freeN);
 #ifdef AUDIT
      if(cfg.dump==4){if constexpr(grouped)Core::snapshot();else Hot::snapshot();}
 #endif
      continue;
     }
-    if(grouped?Core::jump():Hot::jump())continue;
+    if(grouped?Core::jump():Hot::jump()){m.observe(live.size(),pool.freeN);continue;}
    }
    width+=int(live.size());
    if constexpr(grouped){Core::step();++m.summary_rounds;}
@@ -74,6 +76,6 @@ struct Adaptive:HotEngine<FrontPool,Histogram,OnFailure,Kind>{
 #ifdef AUDIT
   if(cfg.dump==2||cfg.dump==4)audit_state(*this);
 #endif
-  assert(m.done==i64(qs.size())&&pool.freeN==cfg.cap);
+  if(!m.rejected)assert(m.done==i64(qs.size())&&pool.freeN==cfg.cap);
  }
 };
