@@ -1,0 +1,9 @@
+ServeFold derives from the authors' KVSim CPU simulator and V11 execution kernel.
+The engine and baselines are project code. No third-party simulator is linked.
+
+examples/ouro.kvt is a derived trace of lengths and anonymized shared prefix
+identifiers from hi-todayis-jh/ouro-1.4b-thinking-grpo-ragged-math-154711-20261009-ragged-rl-rollouts
+at revision 3b58d8483b4bbb8a523c74fe8af7b48f87058456. Source and transformation
+metadata are in examples/ouro.json. Apache License 2.0 applies to that sample.
+See examples/LICENSE-Apache-2.0.txt. This license does not cover ServeFold itself.
+examples/requests.csv contains synthetic simultaneous requests.

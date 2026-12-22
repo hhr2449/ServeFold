@@ -1,0 +1,10 @@
+/bin/
+/out/
+__pycache__/
+*.pyc
+.env
+*.kvt
+!examples/ouro.kvt
+*.bin
+core
+core.*
