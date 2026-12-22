@@ -7,17 +7,18 @@ import platform
 import resource
 import time
 from collections import Counter, defaultdict
+from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from engine import CORE, MEASURES, Stream, absolute, certificate, group, resolve
+from engine import CORE, MEASURES, Stream, absolute, binary, certificate, group, resolve
 from workload import AXES, bounds, candidates, digest, inspect, pack_csv
 
 VALID = ('complete', 'reused', 'tile_reuse')
 FIELDS = ('ordinal pages batch budget chunk policy status executed reason source proof_peak proof_free '
           'n done delivered p90_ttft_ns p90_e2e_ns p90_queue_ns p90_tpot_numerator_ns p90_tpot_denominator first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
           'initial_hits hit preempt redo_tokens reprocessed computed admissions generated steps '
-          'requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
+          'reclaim requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
           'peak_live min_free failed iterations jump_steps fill_rounds run_s kernel_cpu_s rss_kb '
           'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 experiment_id candidates').split()
 
@@ -86,15 +87,19 @@ def rss(pid):
 def fingerprint(a, data, cells, trace, limits):
     source = CORE.parents[1]
     files = [source/'servefold', *sorted((source/'python').glob('*.py'))]
-    info = source/'bin'/'build.txt'
+    info = binary(a).with_suffix('.build.txt')
     return dict(protocol=1, version='0.1.0-rc1', trace=digest(a.trace), kvt=digest(trace), input=data,
-                executable=digest(CORE), driver={p.name:digest(p) for p in files},
+                executable=digest(binary(a)), driver={p.name:digest(p) for p in files},
                 build=info.read_text() if info.exists() else '', python=platform.python_version(),
                 profile=digest(a.profile) if a.profile else 'synthetic-position-v11',
                 metrics='ns/nearest-rank/first-send-or-last-send', candidates=cells,
                 options={k:v for k,v in vars(a).items() if k not in
                          ('out','resume','grid','subset','trace','profile','ttft_ms','drain_s','finish_s','seconds')},
                 limits=list(limits) if limits else None)
+
+
+def row_digest(row):
+    return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
 def reload_log(path, manifest, a, experiment_id):
@@ -109,11 +114,16 @@ def reload_log(path, manifest, a, experiment_id):
                 break
             r = json.loads(line)
             i = r['ordinal']
+            checksum = r.pop('row_sha256')
+            if row_digest(r) != checksum:
+                raise ValueError(f'damaged checkpoint row {i}')
             if i in seen or any(r[k] != v for k,v in expected[i].items() if k != 'fallback_reason'):
                 raise ValueError(f'invalid checkpoint row {i}')
             if (r['input_sha256'] != manifest['trace'] or r['candidates'] != len(cells)
                     or r['experiment_id'] != experiment_id):
                 raise ValueError(f'inconsistent checkpoint for {i}')
+            if r['status'] == 'failed':
+                continue
             if r['status'] in VALID:
                 if (r['done'] != r['n'] or r['n'] != manifest['input']['requests']
                         or r['delivered'] != manifest['input']['output_tokens']
@@ -151,8 +161,9 @@ def grant(c):
 def execute(a, limits):
     start, cpu0 = time.perf_counter(), cpu()
     elapsed = lambda: time.perf_counter()-start
-    if not CORE.is_file():
-        raise ValueError('run make in the ServeFold source directory first')
+    if not binary(a).is_file():
+        target = 'make head' if a.reclaim == 'head' else 'make'
+        raise ValueError(f'run {target} in the ServeFold source directory first')
     original, grid = candidates(a)
     a.out.mkdir(parents=True, exist_ok=a.resume)
     trace = a.trace.resolve()
@@ -209,14 +220,15 @@ def execute(a, limits):
     n = (len(todo)+a.workers-1)//a.workers
     partitions = [todo[j*n:(j+1)*n] for j in range(a.workers)]
     writing = 0.
+    errors = []
     with journal.open('a', buffering=1) as log:
         def record(r):
             nonlocal cutoff, writing
             begin = elapsed()
             r.update(elapsed_s=begin, input_sha256=manifest['trace'], experiment_id=experiment_id, candidates=len(cells))
-            if a.requests:
+            if a.requests and r['status'] in VALID:
                 r['requests_sha256'] = digest(a.out/f"requests_{r['ordinal']}.csv")
-            log.write(json.dumps(r, separators=(',', ':'))+'\n')
+            log.write(json.dumps(dict(r, row_sha256=row_digest(r)), separators=(',', ':'))+'\n')
             seen[r['ordinal']] = r
             if (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete':
                 sources[proof_key(r)].append(r)
@@ -233,12 +245,22 @@ def execute(a, limits):
             if a.policy_reuse or not (a.no_batch_reuse and a.no_capacity_reuse):
                 return certificate(c, sources[proof_key(c)], a)
 
-        try:
+        def collect(cell, fn, *args):
+            try:
+                r = fn(*args)
+            except (OSError, RuntimeError, json.JSONDecodeError) as error:
+                errors.append(str(error))
+                r = dict(cell, status='failed', executed=False, reason=str(error))
+            record(r)
+
+        with ExitStack() as stack:
+            for stream in streams:
+                stack.callback(stream.close)
             with ThreadPoolExecutor(max_workers=a.workers) as pool:
                 for i in range(n):
                     if a.seconds and elapsed() >= a.seconds:
                         break
-                    pending = []
+                    pending = {}
                     for j, stream in enumerate(streams):
                         if ask:
                             index = i*a.workers+j
@@ -253,18 +275,15 @@ def execute(a, limits):
                         if r:
                             record(r)
                         elif a.workers == 1:
-                            record(stream.run(cell))
+                            collect(cell, stream.run, cell)
                         else:
-                            pending.append(pool.submit(stream.run, cell))
+                            pending[pool.submit(stream.run, cell)] = cell
                     for future in as_completed(pending):
-                        record(future.result())
+                        collect(pending[future], future.result)
                     peak = rss('self') + sum(rss(s.proc.pid) for s in streams if s.proc)
                     stats['peak_rss_kib'] = max(stats['peak_rss_kib'], peak)
-                    if cutoff:
+                    if cutoff or errors:
                         break
-        finally:
-            for s in streams:
-                s.close()
     process_end = elapsed()
     rows = []
     for c in cells:
@@ -297,4 +316,6 @@ def execute(a, limits):
     elif a.action == 'run':
         stats['result'] = {k:rows[0][k] for k in FIELDS if k in rows[0]}
     save(a.out/'run.json', stats)
+    if errors:
+        raise RuntimeError(errors[0])
     return stats

@@ -42,6 +42,8 @@ def main():
         s.add_argument('--out', type=Path, required=True)
         s.add_argument('--engine', choices=MODES, default='auto')
         s.add_argument('--apc', choices=('on','off'), help='CSV default on, KVT1 uses its header')
+        s.add_argument('--reclaim', choices=('tail','head'), default='tail',
+                       help='return anonymous pages at tail (default) or head (make head)')
         s.add_argument('--profile', type=Path)
         s.add_argument('--lanes', type=int, default=1, help='concurrent task trees')
         s.add_argument('--epoch', help='alternate H,budget,chunk every H logical rounds')

@@ -1,0 +1,91 @@
+{
+  "schema": "servefold-v12-plan-1",
+  "status": "proposed_inputs_not_results",
+  "experiment": "qwen_b_min_pages",
+  "input": {
+    "source": "Qwen Bailian B",
+    "ordering": "valid rows in stable arrival order",
+    "development_rows_zero_based_half_open": [0, 10000],
+    "transfer_rows_zero_based_half_open": [10000, 20000],
+    "reset_cache_and_time_at_window_start": true,
+    "block_tokens": 16,
+    "apc": true,
+    "identity": "published prefix blocks scoped to model",
+    "clock": "v11_synthetic_position_ns",
+    "arrival": "external",
+    "dynamic_epoch": false
+  },
+  "objective": {
+    "require_all_completed": true,
+    "quantile": "nearest_rank",
+    "limits_ns": "(105 * development_default_metric_ns + 99) // 100 independently, integer nanoseconds",
+    "metrics": ["p90_ttft_ns", "last_finish_ns_minus_last_arrival_ns"],
+    "minimize": ["pages", "canonical_ordinal"],
+    "ordinal": "lexicographic index in master axes order, rightmost fastest",
+    "default": {"pages": 8704, "batch": 32, "budget": 2048, "chunk": 0, "policy": "fcfs"},
+    "wall_budgets_s": [1, 10, 60, 300]
+  },
+  "master_axes": {
+    "pages": [4352,4896,5440,5984,6528,7072,7616,8160,8704,9248,9792,10336,10880,11424,11968,12512,13056,13600,14144,14688,15232,15776,16320,16864,17408,17952,18496,19040,19584,20128,20672,21216],
+    "batch": [64, 48, 40, 32, 24, 16, 12, 8],
+    "budget": [2048, 4096, 1024, 512, 256],
+    "chunk": [64, 0, 128, 32],
+    "policy": ["fcfs", "decode_first"]
+  },
+  "grids": [
+    {
+      "name": "coarse",
+      "planned_cells": 12,
+      "filter": {"pages": [4352, 8704, 17408], "batch": [64, 32], "budget": [2048], "chunk": [64, 0], "policy": ["fcfs"]}
+    },
+    {
+      "name": "primary",
+      "planned_cells": 1280,
+      "filter": {"pages": [4352,4896,5440,6528,8704,10880,13056,17408], "batch": [64, 32, 16, 8]}
+    },
+    {
+      "name": "extended",
+      "planned_cells": 10240,
+      "filter": {}
+    }
+  ],
+  "selection_analysis": {
+    "source_grid": "primary",
+    "mode": "offline_filter_by_candidate_id",
+    "require_all_expected_ids_resolved": true,
+    "missing_failed_or_timed_out": "unknown",
+    "derive_standalone_runtime": false,
+    "additional_simulations": 0,
+    "preserve_master_ordinal": true,
+    "require_complete_view_for_minimum": true,
+    "inherit_unspecified_axes_from": "primary",
+    "reference_pages": 8704,
+    "views": [
+      {"name": "g12", "planned_cells": 12, "filter": {"pages": [4352, 8704, 17408], "batch": [64, 32], "budget": [2048], "chunk": [64, 0], "policy": ["fcfs"]}},
+      {"name": "g32", "planned_cells": 32, "filter": {"batch": [64, 32], "budget": [2048], "chunk": [64, 0], "policy": ["fcfs"]}},
+      {"name": "g480", "planned_cells": 480, "filter": {"pages": [4352, 8704, 17408]}},
+      {"name": "g1280", "planned_cells": 1280, "filter": {}},
+      {"name": "g8", "planned_cells": 8, "filter": {"batch": [32], "budget": [2048], "chunk": [0], "policy": ["fcfs"]}}
+    ],
+    "minimum_pages_contrasts": {
+      "capacity_at_coarse_schedule": "g12 - g32",
+      "capacity_at_full_schedule": "g480 - g1280",
+      "scheduling_at_coarse_capacity": "g12 - g480",
+      "scheduling_at_full_capacity": "g32 - g1280",
+      "grid_interaction_pages": "(g32 - g1280) - (g12 - g480)",
+      "capacity_only_from_default": "8704 - g8",
+      "default_to_four_schedules": "g8 - g32",
+      "four_to_160_schedules": "g32 - g1280",
+      "additional_saving_from_tuning": "g8 - g1280"
+    }
+  },
+  "execution": {
+    "unspecified_axes_inherit_master": true,
+    "chunk_zero_means_no_independent_limit": true,
+    "full_surface_requires_all_metrics": true,
+    "missing_or_failed_is_unknown": true,
+    "max_workers_per_cpu_server": 8,
+    "request_dump": false,
+    "pilot_cells_from_primary": 16
+  }
+}

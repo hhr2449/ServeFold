@@ -12,6 +12,10 @@ MEASURES = ('n done delivered generated admissions hit preempt computed steps p9
             'finish_ns drain_ns p90_ttft_ns p90_e2e_ns virtual_ns').split()
 
 
+def binary(a):
+    return CORE.with_name('servefold-H') if a.reclaim == 'head' else CORE
+
+
 def resolve(a, data, cell):
     p, b, q, k, policy = (cell[x] for x in ('pages', 'batch', 'budget', 'chunk', 'policy'))
     cap = 4096 if a.profile else 65536
@@ -45,7 +49,7 @@ def resolve(a, data, cell):
     tiled = a.tiles and domain and mode in (71,82)
     width_domain = bool((a.shared_width or a.policy_reuse) and not private and data['apc'] and not data['tree_rows']
                         and not a.epoch and mode in ('auto',73))
-    return dict(cell, backend=mode, requested_engine=a.engine, dispatch_reason=reason,
+    return dict(cell, backend=mode, reclaim=a.reclaim, requested_engine=a.engine, dispatch_reason=reason,
                 width_domain=width_domain,
                 fallback_reason='tiles_unsupported' if a.tiles and not tiled else '',
                 proof_domain=domain, tiled=tiled)
@@ -53,7 +57,7 @@ def resolve(a, data, cell):
 
 def command(a, data, cell, trace, limits):
     mode = cell['backend']
-    cmd = [str(CORE), str(trace), 'stream', str(cell['pages']), str(a.lanes), str(mode),
+    cmd = [str(binary(a)), str(trace), 'stream', str(cell['pages']), str(a.lanes), str(mode),
            str(cell['batch']), str(cell['budget']), str(data['apc']), '0', '0']
     if a.profile:
         cmd += [str(2**63-1)]*2 + [str(a.profile.resolve())]
@@ -118,6 +122,7 @@ class Stream:
         print(cell['pages'], cell['batch'], cell['chunk'], label, *args, file=self.proc.stdin, flush=True)
         line = self.proc.stdout.readline()
         if not line:
+            self.close()
             raise RuntimeError(f"no result for {cell}")
         r = json.loads(line)
         if initial:
