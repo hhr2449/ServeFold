@@ -37,10 +37,13 @@ vector<int> ints(const char* arg){
 }
 struct Summary {
  i64 delivered=0,cancel=0,p90=-1,late=-1;
+ i64 first_send=INT64_MAX,last_send=0,last_finish=0;
  template<class T> void collect(const Input& a,const vector<T>& qs){
   vector<i64> ttft,e2e;
   for(auto &r:qs){
    if(r.end>=0){
+    first_send=min(first_send,r.ts);last_send=max(last_send,r.ts);
+    last_finish=max(last_finish,r.end);
     delivered+=a.rows[r.id].d;
     ttft.push_back(r.first-r.ts);e2e.push_back(r.end-r.ts);
    }else if(r.ts>=0)cancel++;
@@ -108,6 +111,10 @@ template<class E> void one(const Input&a,Conf c,const string& path,double model)
   <<",\"done\":"<<m.done<<",\"cancel\":"<<score.cancel<<",\"delivered\":"<<score.delivered
   <<",\"generated\":"<<m.generated<<",\"admissions\":"<<m.admit<<",\"hit\":"<<m.hits
   <<",\"preempt\":"<<m.evict<<",\"computed\":"<<m.computed<<",\"virtual_ns\":"<<m.now
+  <<",\"first_send_ns\":"<<score.first_send<<",\"last_send_ns\":"<<score.last_send
+  <<",\"last_finish_ns\":"<<score.last_finish<<",\"rejected\":"<<m.rejected
+  <<",\"peak_live\":"<<m.peak_live<<",\"min_free\":"<<(m.min_free==INT_MAX?-1:m.min_free)
+  <<",\"misses\":"<<m.misses
   <<",\"p90_ttft\":"<<score.p90<<",\"p90_e2e\":"<<score.late
   <<",\"pure\":"<<m.pure<<",\"jumps\":"<<m.jumps<<",\"jump_steps\":"<<m.skipped
   <<",\"visits\":"<<m.visits<<",\"stops\":"<<m.stops<<",\"checks\":"<<m.checks
@@ -195,6 +202,10 @@ int main(int argc,char**argv){
    runs=stoi(s.substr(7));
    if(runs<1)throw invalid_argument(s);
   }
+  else if(s=="--no-pure")opt.pure_jump=false;
+  else if(s=="--no-mixed")opt.mixed_jump=false;
+  else if(s.starts_with("--first-limit="))opt.first_limit=stoll(s.substr(14));
+  else if(s.starts_with("--end-limit="))opt.end_limit=stoll(s.substr(12));
   else if(s=="--decode-first")policy8.df=true;
   else if(s=="--once")policy8.once=true;
   else if(s.starts_with("--qtime="))policy8.times=s.substr(8);
@@ -291,6 +302,8 @@ int main(int argc,char**argv){
  auto number=[&](int i,int v){return i<argc?stoi(argv[i]):v;};
  Conf c{1000000,0,number(6,64),number(7,8192),number(8,1),number(9,0),0,number(10,0)};
  auto lanes=ints(argv[4]);c.lanes=lanes.front();
+ c.pure_jump=opt.pure_jump;c.mixed_jump=opt.mixed_jump;
+ c.first_limit=opt.first_limit;c.end_limit=opt.end_limit;
  c.chunk=opt.chunk;
  c.fill=opt.fill;
  c.registration=opt.registration;c.jump=opt.jump&&c.dump!=2;c.suppress=opt.suppress;c.target=opt.target;
@@ -373,7 +386,7 @@ int main(int argc,char**argv){
  for(int run=0;(stream||run<runs)&&more();++run)for(int grid=0;grid<(scan?4:1);++grid)for(int slots:lanes)for(int cap:caps)for(int mode:modes){
   if(stream){
    cap=np;c.batch=nb;c.chunk=nc?nc:INT_MAX;
-   c.fill=automatic&&!nc?3:0;
+   c.fill=automatic&&!changing&&!nc?3:0;
    policy8.validate(c,mode,false,bool(c.profile));
   }
   if(scan){c.batch=32<<(grid/2);c.budget=1024<<(grid%2);}

@@ -78,9 +78,9 @@ struct LengthOnly {
   for(int i=0;i<(int)live.size();i++){
    auto r=live[i];
    if(i<s&&r->c==r->p+r->out){
-    if(!r->out){r->first=m.now;m.ttft+=m.now;}
+    if(!r->out){r->first=m.now;}
     if(++r->out==r->d){
-     r->end=m.now;m.e2e+=m.now;m.done++;
+     r->end=m.now;m.done++;
      freeN+=pages(r->c);continue;
     }
    }

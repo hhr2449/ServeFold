@@ -81,7 +81,7 @@ struct HotEngine : Engine<Memory,limit,guard,Kind> {
   for(;i<n;i++){
    int j=live[i];
    if(!hot[i].left){
-    project(i);auto &r=qs[j];r.end=m.now;m.e2e+=m.now-r.ts;++m.done;
+    project(i);auto &r=qs[j];r.end=m.now;++m.done;
     m.end_lease(r);PHASE(cache);MARK(release);pool.release(r,cfg.apc);blocked=false;
     PHASE(client);complete(j);PHASE(state);
    }else{
@@ -183,7 +183,10 @@ struct HotEngine : Engine<Memory,limit,guard,Kind> {
   PHASE(forecast);
   m.now+=cfg.profile?cfg.profile->mixed(tokens,db,ctx,pairs):5000000+40000LL*tokens+ctx+db+pairs;
   PHASE(state);
-  for(int i=0;i<nf;i++){auto &r=qs[first[i]];r.first=m.now;m.ttft+=m.now-r.ts;}
+  for(int i=0;i<nf;i++){auto &r=qs[first[i]];r.first=m.now;
+   m.misses+=r.first-r.ts>cfg.first_limit;
+  }
+  m.observe(live.size(),pool.freeN);
   if(finishing)retire();
   if constexpr(Dump)if(show)cout<<" F "<<pool.freeN<<" "<<m.now<<"\n";
  }

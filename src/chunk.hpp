@@ -113,7 +113,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   if(left){pool.consume(left);CHUNK_COUNT(consumes++);}
  }
  void finish(int j){
-  auto &r=qs[j];r.end=m.now;m.e2e+=m.now-r.ts;++m.done;
+  auto &r=qs[j];r.end=m.now;++m.done;
   m.end_lease(r);pool.release(r,cfg.apc);blocked=false;complete(j);
  }
  // After every allocation and publication in this round, retire in FCFS
@@ -166,7 +166,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    }
    int j=live[i++];auto &r=qs[j];auto &a=in.rows[j];
    if(r.c==a.p+r.out){
-    if(!r.out){r.first=m.now;m.ttft+=m.now-r.ts;}
+    if(!r.out){r.first=m.now;}
     ++r.out;++m.generated;
     if(r.out==target(j)){finish(j);continue;}
    }

@@ -1,0 +1,9 @@
+{
+  "master_axes": {
+    "pages": [1024, 2048, 4096],
+    "batch": [64, 32],
+    "budget": [2048],
+    "chunk": [64, 0],
+    "policy": ["fcfs"]
+  }
+}

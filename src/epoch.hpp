@@ -203,10 +203,12 @@ struct Array8 : HotEngine<FrontPool,Histogram,OnFailure> {
    if(m.steps==tick.edge)spare11=false;
    int h=tick.update(m.steps,cfg,blocked);
    OBS9(i64 at=m.steps+1;)
-   if(cfg.jump&&h>=2&&(attempt11(*this,h)||jump(h))){CLOCK9(meter9.close(begin9,m.steps,true);)OBS9(tick.flow.jump(*this,at);)continue;}
+   if(cfg.jump&&h>=2&&((cfg.mixed_jump&&attempt11(*this,h))||(cfg.pure_jump&&jump(h)))){
+    m.observe(live.size(),pool.freeN);CLOCK9(meter9.close(begin9,m.steps,true);)OBS9(tick.flow.jump(*this,at);)continue;}
    if(policy8.df)partition();
    OBS9(tick.flow.start(*this);)
    if(cfg.dump)step<true>();else step<false>();
+   if(m.misses>i64(qs.size()/10)||m.now>cfg.end_limit){m.rejected=true;return;}
    CLOCK9(meter9.close(begin9,m.steps,false);)
    OBS9(tick.flow.end(*this);)
 #ifdef AUDIT

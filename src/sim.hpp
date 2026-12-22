@@ -10,12 +10,19 @@
 #include "qwen.hpp"
 #endif
 struct Stats {
+ int peak_live=0,min_free=INT_MAX;
+ void observe(int active,int free_pages){
+  peak_live=max(peak_live,active);
+  min_free=min(min_free,free_pages);
+ }
+ i64 misses=0;
+ bool rejected=false;
  i64 initial_hits=0,reprocessed=0,redo_tokens=0;
  void end_lease(Req&r){
   redo_tokens+=max(0,min(r.c,r.peak_c)-r.entered_h);
   r.peak_c=max(r.c,r.peak_c);
  }
- i64 steps=0,pure=0,computed=0,admit=0,evict=0,hits=0,outRest=0,now=0,ttft=0,e2e=0,done=0;
+ i64 steps=0,pure=0,computed=0,admit=0,evict=0,hits=0,outRest=0,now=0,done=0;
  i64 stops=0,capstops=0,generated=0,client=0;
  i64 jumps=0,skipped=0,checks=0,guards=0,avoided=0,visits=0;
  i64 failed=0,wake_pub=0,blocked_rounds=0;
@@ -517,6 +524,7 @@ struct Engine {
    }
   }
   assert(s>0);
+  m.observe(live.size(),pool.freeN);
   m.steps++;m.computed+=cfg.budget-room;m.pure+=pure;m.visits+=s;
 #ifdef LINEAGE
   book.step=m.steps;
@@ -576,10 +584,10 @@ struct Engine {
   for(int i=represented;i<(int)live.size();i++){
    int j=live[i];auto &r=qs[j];auto &a=in.rows[j];
    if(i<s&&r.c==a.p+r.out){
-    if(!r.out){r.first=m.now;m.ttft+=m.now-r.ts;}
+    if(!r.out){r.first=m.now;}
     r.out++;m.generated++;
     if(r.out==target(j)){
-     r.end=m.now;m.e2e+=m.now-r.ts;m.done++;
+     r.end=m.now;m.done++;
      m.end_lease(r);PHASE(cache);MARK(release);pool.release(r,cfg.apc);blocked=false;
      PHASE(client);complete(j);PHASE(state);
      continue;

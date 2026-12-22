@@ -316,6 +316,8 @@ struct Conf {
  array<i64,4> target{};
  int chunk=INT_MAX;
  int fill=0;
+ bool pure_jump=true,mixed_jump=true;
+ i64 first_limit=INT64_MAX,end_limit=INT64_MAX;
 };
 struct Node {
  int key=-1,refs=0,span=0;

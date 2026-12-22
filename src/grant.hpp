@@ -77,7 +77,7 @@ struct Epoch8 : ChunkEngine<FrontPool,Histogram,OnFailure,true,true>{
    CLOCK9(auto begin9=meter9.start();)
    drain();int h=tick.update(m.steps,cfg,blocked);
    OBS9(i64 at=m.steps+1;)
-   if(cfg.jump&&h>=2&&(((cfg.mode==81||cfg.mode==88||cfg.mode==89||cfg.mode==102||(cfg.mode>=92&&cfg.mode<=94))&&advance_mixed<true>(*this,h))||jump(h))){
+   if(cfg.jump&&h>=2&&((cfg.mixed_jump&&(cfg.mode==81||cfg.mode==88||cfg.mode==89||cfg.mode==102||(cfg.mode>=92&&cfg.mode<=94))&&advance_mixed<true>(*this,h))||(cfg.pure_jump&&jump(h)))){
     CLOCK9(meter9.close(begin9,m.steps,true);)
     OBS9(tick.flow.jump(*this,at);)
 #ifdef CHUNK_DIAG

@@ -242,7 +242,7 @@ int retire_front(){
   else done=front.due[i]==m.steps;
   if(done){
    int j=live[i];remove_member(i);
-   auto &r=qs[j];r.end=m.now;m.e2e+=m.now-r.ts;m.done++;
+   auto &r=qs[j];r.end=m.now;m.done++;
    m.end_lease(r);pool.release(r,cfg.apc);blocked=false;complete(j);
   }else{
    if constexpr(Dense){

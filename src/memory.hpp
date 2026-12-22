@@ -49,7 +49,7 @@ template<class E>void describe(ostream&o,const Input&a,E&e){
     <<",\"wide_dups\":"<<p.wide_dups<<",\"wide_splits\":"<<p.wide_splits
     <<",\"merged\":"<<p.merged<<",\"reused\":"<<p.reused<<",\"rebuilt\":"<<p.rebuilt
     <<",\"release_ns\":"<<p.release_ns;
-   assert(p.outstanding==0&&p.active_ex==0);
+   if(!m.rejected)assert(p.outstanding==0&&p.active_ex==0);
   }
  }
 }
