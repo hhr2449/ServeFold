@@ -41,7 +41,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   for(auto set=mask&~asleep;set;set&=set-1){
    frozen[countr_zero(set)]=m.steps;
 #ifdef CHUNK_DIAG
-   ++obs.entered;
+   ++obs.offset_enter;
 #endif
   }
   asleep|=mask;
@@ -51,7 +51,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    int i=countr_zero(set);
    due[i]+=m.steps-frozen[i];
 #ifdef CHUNK_DIAG
-   ++obs.resumed;
+   ++obs.offset_resume;
 #endif
   }
   asleep&=~mask;
@@ -84,7 +84,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
  }
 #ifdef CHUNK_DIAG
  struct Diagnostic{
-  i64 entered=0,resumed=0;
+  i64 offset_enter=0,offset_resume=0;
   i64 restored_rows=0,remin=0;
   i64 pause_members=0,single_pause=0,small_pause=0,partial_width=0;
   i64 target_partial=0,target_width=0,target_frozen=0,target_pause_rows=0;
@@ -99,7 +99,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    SPAN_FIELD(consumes);SPAN_FIELD(paid);
    SPAN_FIELD(compacted);SPAN_FIELD(scanned);
    SPAN_FIELD(restored_rows);SPAN_FIELD(remin);
-   SPAN_FIELD(entered);SPAN_FIELD(resumed);
+   SPAN_FIELD(offset_enter);SPAN_FIELD(offset_resume);
    SPAN_FIELD(pause_members);SPAN_FIELD(single_pause);SPAN_FIELD(small_pause);SPAN_FIELD(partial_width);
    SPAN_FIELD(target_partial);SPAN_FIELD(target_width);SPAN_FIELD(target_frozen);SPAN_FIELD(target_pause_rows);
 #undef SPAN_FIELD
