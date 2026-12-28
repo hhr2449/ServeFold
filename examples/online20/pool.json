@@ -1,0 +1,7 @@
+{
+  "trace": "small.csv",
+  "pool": {"instances": 2, "batch": 4, "budget": 64, "pages": 32},
+  "model": "position",
+  "admission": "known",
+  "slo": {"ttft_ms": 6, "min_rate": 0.4}
+}

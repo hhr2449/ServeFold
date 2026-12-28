@@ -1,0 +1,13 @@
+{
+  "page_kib": 2048,
+  "route": "rr",
+  "instances": [
+    {"pages": 4, "host_pages": 2, "batch": 2, "budget": 64, "chunk": 32, "admission": "grant", "link": 0, "offload": "async"},
+    {"pages": 4, "host_pages": 1, "batch": 3, "budget": 64, "chunk": 32, "admission": "known", "link": 0, "offload": "prefix"},
+    {"pages": 5, "host_pages": 3, "batch": 2, "budget": 48, "chunk": 24, "admission": "grant", "link": 1, "offload": "sync"}
+  ],
+  "links": [
+    {"setup_ns": 5000, "rates": [[0, 1], [8500000, 4], [11900000, 2]]},
+    {"setup_ns": 1000, "rates": [[0, 8]]}
+  ]
+}

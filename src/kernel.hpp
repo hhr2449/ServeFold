@@ -27,13 +27,38 @@
 #include <limits>
 using namespace std;
 using i64=int64_t;
+using WideTime=__int128_t;
 using u32=uint32_t;
 using Clock=chrono::steady_clock;
+// MAX is a real nanosecond. Forecasts may be larger until a jump is
+// shortened by the first arrival or the first unaffordable grant.
+inline i64 time_after(i64 now,WideTime delta){
+ if(delta<0||delta>INT64_MAX-now)throw overflow_error("time outside nonnegative int64 nanoseconds");
+ return now+i64(delta);
+}
+inline i64 event_ns(pair<i64,int> e){return e.second<0?-1:e.first;}
+template<class E>inline i64 next_read_ns(const E& e,bool arrivals){
+ i64 policy=e.cfg.policy_event;
+ if(!arrivals)return policy;
+ i64 t=event_ns(e.next());
+ return t>=0&&(policy<0||t<policy)?t:policy;
+}
 #ifdef QWEN
 constexpr int P=528;
 #else
-constexpr int P=16;
+#ifndef SF_PAGE
+#define SF_PAGE 16
 #endif
+constexpr int P=SF_PAGE;
+static_assert(P==8||P==16||P==32||P==64);
+#endif
+constexpr int MaxBatch=2048;
+// KVT1 identities are 16-token pages. KV08/KV32/KV64 use the same layout.
+constexpr int page_magic=P==8?0x3830564b:P==32?0x3233564b:P==64?0x3436564b:0x3154564b;
+inline void check_pages(int magic,int ids,int groups){
+ if(magic==page_magic || (magic==0x3154564b&&!ids&&!groups))return;
+ throw invalid_argument("trace page size or version mismatch");
+}
 int pages(int n){return (n+P-1)/P;}
 
 #include <queue>
@@ -41,6 +66,9 @@ int pages(int n){return (n+P-1)/P;}
 #include <sstream>
 #include <memory>
 #include <functional>
+#ifdef SF_ROUTING18
+#include <span>
+#endif
 
 struct Edge {int id; i64 delay;};
 struct Run { int key, end; };
@@ -54,8 +82,35 @@ struct Row{
  int solo=INT_MAX,direct=INT_MAX;
  vector<Run> runs;
 };
+struct Arrival16 { i64 ts; int p,d; };
+struct Path16 {int above,depth,key,cut,suffix;};
 struct Input {
+ vector<Path16> forest;
+ vector<int> terminal;
+ bool direct_paths=false;
+ // External fixed-length KVT records can stay on disk or be shared by
+ // successive configurations as immutable 16-byte arrival records.
+ string flat_file;
+ int flat_count=0;
+ vector<Arrival16> resident;
+ int count()const{return flat_count?flat_count:int(rows.size());}
  vector<Row> rows;
+#ifdef SF_ROUTING18
+ // Cluster routing borrows a path. Only admitted slots need a full Row.
+ vector<u32> offsets22;
+ vector<Run> runs22;
+ struct Prefix22 {int p,shared;span<const Run> runs;};
+ Prefix22 path22(int i)const{
+  if(!flat_count){
+   const auto& r=rows[i];
+   return {r.p,r.shared,r.runs};
+  }
+  if(offsets22.empty())return {resident[i].p,0,{}};
+  u32 start=offsets22[i];
+  auto runs=span<const Run>(runs22).subspan(start,offsets22[i+1]-start);
+  return {resident[i].p,runs.empty()?0:runs.back().end,runs};
+ }
+#endif
  int ids=0;
  i64 deferrable=0;
  bool generation_shared=false;
@@ -191,7 +246,7 @@ struct Input {
   ofstream f(name,ios::binary);f.exceptions(ios::failbit|ios::badbit);
   auto write=[&](auto x){f.write((const char*)&x,sizeof x);};
   bool v5=!merged.empty();
-  write(v5?0x3554564b:0x3154564b); write(int(apc));write(ids);write(int(widths.size()));
+  write(v5?0x3554564b:page_magic); write(int(apc));write(ids);write(int(widths.size()));
   for(int x:widths)write(x);
   if(v5)for(auto flag:merged)write(flag);
   write(int(rows.size()));
@@ -215,8 +270,10 @@ struct Input {
   auto read=[&](auto& x){f.read((char*)&x,sizeof x);};
   auto num=[&]{int x;read(x);return x;};
   int magic=num();bool v5=magic==0x3554564b;
-  if((!v5&&magic!=0x3154564b)||num()!=int(apc))throw runtime_error("trace version or APC mismatch");
-  ids=num();widths.resize(num());for(auto &w:widths)read(w);
+  if((v5&&P!=16)||num()!=int(apc))throw runtime_error("trace version or APC mismatch");
+  ids=num();int groups=num();
+  if(!v5)check_pages(magic,ids,groups);
+  widths.resize(groups);for(auto &w:widths)read(w);
   if(v5){merged.resize(widths.size());for(auto &flag:merged)read(flag);}
   rows.resize(num());vector<int> keys;
   for(int i=0;i<(int)rows.size();i++){
@@ -304,6 +361,7 @@ struct Input {
   }
  }
 };
+#include "flow16.hpp"
 struct Conf {
  int rate,cap,batch,budget,apc,reserve,mode,dump;
  struct Profile *profile=nullptr;
@@ -319,21 +377,37 @@ struct Conf {
  bool pure_jump=true,mixed_jump=true;
  i64 first_limit=INT64_MAX,end_limit=INT64_MAX;
  bool deadlines=false;
+ bool verdict=false,full_rank=false,rank_replay=false,envelope=false;
+ Flow16* flow=nullptr;
+ int calendar=-1;
+ i64 policy_event=-1;
+ bool gate=true,compound=true,audit_gate=false,wheel=false,trim=false;
+ bool atomic_prefill=false, direct=true;
+ int retry=2; // 0 decode failures only, 1 first missing key, 2 depth, 3 exact overlap bound
+ const vector<pair<i64,int>> *cancel=nullptr;
+ uintmax_t source_bytes=0,auxiliary_bytes=0;
+#ifdef SF_ROUTING18
+ Fees18* fees=nullptr;
+#endif
 };
 struct Node {
  int key=-1,refs=0,span=0;
  Node *prev=nullptr,*next=nullptr,*dup=nullptr,*frag=nullptr;
 };
 struct Chain{Node *first=nullptr,*last=nullptr;};
-struct Req {
+struct Private15;
+struct Anon15;
+struct BasicReq {
  int slot=-1,peak_c=0,entered_h=0;
  i64 ts=-1,first=-1,end=-1,admit=-1,hits=0,computed=0;
  int preempt=0,pending=0,eager=0;
  i64 ready=0;
- int id=0,c=0,out=0,grant=0,hit=-1;
+ int id=0,c=0,out=0,grant=0,hit=-1,pinned_pages=0;
+};
+struct TailReq:BasicReq { Node tail; };
+struct Req:TailReq {
  vector<Node*> held;
- vector<int> lengths;int pinned_pages=0;
- Node tail;
+ vector<int> lengths;
 };
 struct Pool {
  int freeN,unhashed,dups=0;

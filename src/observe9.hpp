@@ -6,7 +6,7 @@ struct Flow9 {
  vector<unsigned char> parked;
  uint64_t seq=14695981039346656037ULL;
  i64 paused=0,resumed=0,lost=0,events=0;
- int old[64],n=0;
+ int old[MaxBatch],n=0;
  i64 before_visit=0,before_evict=0;
  void push(i64 t,int j,int what){
   ++events;

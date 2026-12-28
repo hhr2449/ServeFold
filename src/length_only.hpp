@@ -39,7 +39,7 @@ struct LengthOnly {
   if(h<2)return false;
   freeN-=h/P*b+accumulate(count,count+h%P,0);
   for(auto r:live){r->computed+=h;r->out+=h;r->c+=h;}
-  m.now+=cost*h+i64(b)*h*(h-1)/2;m.steps+=h;m.pure+=h;m.computed+=b*h;
+  m.now=time_after(m.now,cost*h+i64(b)*h*(h-1)/2);m.steps+=h;m.pure+=h;m.computed+=i64(b)*h;
   m.jumps++;m.skipped+=h;m.visits+=b;
   return true;
  }
@@ -73,7 +73,7 @@ struct LengthOnly {
    advance(r,min(room,r->p+r->out));
   }
   assert(s>0);
-  m.now+=dt;m.steps++;m.pure+=pure;m.computed+=cfg.budget-room;m.visits+=s;
+  m.now=time_after(m.now,dt);m.steps++;m.pure+=pure;m.computed+=cfg.budget-room;m.visits+=s;
   int w=0;
   for(int i=0;i<(int)live.size();i++){
    auto r=live[i];

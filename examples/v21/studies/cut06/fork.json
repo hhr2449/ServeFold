@@ -1,0 +1,19 @@
+{
+  "schema":"ServeFold.agent/1",
+  "namespace":"g05-same-time-cut",
+  "scope":"persistent","keys":["name"],"unit":"single",
+  "columns":{"arrival_ns":"time_ns","prompt":"input_tokens","output":"output_tokens"},
+  "slots":[
+    {"key":"A","match":["A"],"parents":[]},
+    {"key":"B","match":["B"],"parents":[]},
+    {"key":"C","match":["C"],"parents":[]},
+    {"key":"R","match":["R"],"parents":[]},
+    {"key":"X","match":["X"],"parents":[]},
+    {"key":"Y","match":["Y"],"parents":[]}
+  ],
+  "generation":{"ceiling":5,"width":4,"accept":2,"seed":714,"stop_ppm":0},
+  "objectives":[
+    {"root":"C","terminal":"C","model_ns":6,"end_ns":6},
+    {"root":"X","terminal":"X","model_ns":2,"end_ns":2}
+  ]
+}

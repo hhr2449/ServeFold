@@ -1,0 +1,14 @@
+{
+  "kind": "pd",
+  "trace": "../shared17/requests.csv",
+  "model": "position",
+  "pool": {
+    "prefill": [{"pages": 32, "batch": 4, "budget": 128, "chunk": 64, "launch_ns": 5000000, "token_ns": 40000}],
+    "decode": [{"pages": 32, "batch": 4, "launch_ns": 5000000, "token_ns": 40000}],
+    "setup_ns": 10000, "page_ns": 65536, "channels": 2,
+    "release": "page", "route": "cache", "reuse": true
+  },
+  "grid": {"pool.prefill.0.copies": [1, 2], "pool.decode.0.copies": [1, 2]},
+  "max_gpus": 3,
+  "slo": {"p90_ttft_ms": 50, "min_tokens_s": 100}
+}

@@ -20,7 +20,12 @@ template<bool Restore,bool Trim=false,bool Layout=false,bool Direct=false> struc
  const Input& input;
  const int block=strong_width;
  int freeN,unhashed,spare=0;
- vector<int> offset,first,seen; // first[g] = 0, cell id, or ~detail id
+#ifdef SF_ROUTING18
+ vector<int> offset,seen;
+ Directory18<int> first;
+#else
+ vector<int> offset,first,seen;
+#endif // first[g] = 0, cell id, or ~detail id
  vector<Cell> cell;
  vector<Detail> details;
  vector<int> unused;
@@ -71,6 +76,10 @@ template<bool Restore,bool Trim=false,bool Layout=false,bool Direct=false> struc
    return;
   }
   if(block<1)throw invalid_argument("group width must be positive");
+#ifdef SF_ROUTING18
+  // FrontPool uses one physical group per input segment.
+  first.resize(in.widths.size());cell.push_back({});return;
+#endif
   int n=0;
   offset.reserve(in.widths.size());
   for(int w:in.widths){
@@ -86,7 +95,12 @@ template<bool Restore,bool Trim=false,bool Layout=false,bool Direct=false> struc
  }
  size_t pool_bytes()const{
   size_t n=cell.capacity()*sizeof(Cell)+details.capacity()*sizeof(Detail)
-    +(offset.capacity()+first.capacity()+seen.capacity()+unused.capacity())*sizeof(int);
+    +(offset.capacity()+seen.capacity()+unused.capacity())*sizeof(int);
+#ifdef SF_ROUTING18
+  n+=first.bytes();
+#else
+  n+=first.capacity()*sizeof(int);
+#endif
   for(auto &d:details)n+=d.pages.capacity()*sizeof(Chain);
   return n+partials.capacity()*sizeof(Partial);
  }

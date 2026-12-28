@@ -4,14 +4,14 @@
 // V1 KVT is a trusted prefix-tree serialization. Edge keys uniquely identify
 // the entire upstream path. Recover each parent only once by walking new rows
 // backwards, then count terminal occurrences bottom-up. No T-entry run array.
-inline Input compile_paths(const string& name,bool shield){
+inline Input compile_paths(const string& name,bool shield,bool streamed=false){
  auto started=Clock::now();
  Input a;
  ifstream f(name,ios::binary);f.exceptions(ios::badbit|ios::failbit);
  auto read=[&](auto &x){f.read(reinterpret_cast<char*>(&x),sizeof x);};
  auto num=[&](){int v;read(v);return v;};
- if(num()!=0x3154564b||num()!=1)throw invalid_argument("direct compiler expects APC KVT1");
- a.ids=num();int n=num();vector<int> widths(n);
+ int magic=num();if(num()!=1)throw invalid_argument("direct compiler expects APC KVT1");
+ a.ids=num();int n=num();check_pages(magic,a.ids,n);vector<int> widths(n);
  if(n)f.read(reinterpret_cast<char*>(widths.data()),sizeof(int)*n);
  struct Node5{
   int parent=-2,child=-1,depth=0;
@@ -19,26 +19,33 @@ inline Input compile_paths(const string& name,bool shield){
   int len=0,group=-1,suffix=-1,above=-1;
  };
  vector<Node5> s(n);
- a.rows.resize(num());
- vector<int> terminal(a.rows.size(),-1),keys,order;
+ int N=num();
+ if(streamed){a.flat_count=N;a.resident.resize(N);}
+ else a.rows.resize(N);
+ vector<int> terminal(N,-1),keys,order;
  order.reserve(n);
  i64 total=0;
  // Keep the first user's index, and the minimum M among all other users.
  auto absorb=[&](Node5 &v,int first,int count,int rest){
   v.count+=count;
   if(v.first>first)swap(v.first,first);
-  if(first!=INT_MAX)rest=min(rest,(a.rows[first].p-1)/P);
+  if(first!=INT_MAX)rest=min(rest,((streamed?a.resident[first].p:a.rows[first].p)-1)/P);
   v.rest=min(v.rest,rest);
  };
- for(int i=0;i<(int)a.rows.size();++i){
-  auto &r=a.rows[i];
-  read(r.ts);read(r.p);read(r.d);read(r.tree);
-  r.after.resize(num());
-  for(auto &e:r.after){read(e.id);read(e.delay);a.rows.at(e.id).incoming++;}
-  if(r.tree<0)a.arrivals.push_back(i);
-  else{
-   if(r.tree==int(a.size.size())){a.roots.emplace_back();a.size.push_back(0);}
-   ++a.size.at(r.tree);if(!r.incoming)a.roots[r.tree].push_back(i);
+ for(int i=0;i<N;++i){
+  if(streamed){
+   read(a.resident[i]);
+   if(num()!=-1||num()!=0)throw invalid_argument("stream requires external requests");
+  }else{
+   auto &r=a.rows[i];
+   read(r.ts);read(r.p);read(r.d);read(r.tree);
+   r.after.resize(num());
+   for(auto &e:r.after){read(e.id);read(e.delay);a.rows.at(e.id).incoming++;}
+   if(r.tree<0)a.arrivals.push_back(i);
+   else{
+    if(r.tree==int(a.size.size())){a.roots.emplace_back();a.size.push_back(0);}
+    ++a.size.at(r.tree);if(!r.incoming)a.roots[r.tree].push_back(i);
+   }
   }
   int k=num();total+=k;if(!k)continue;
   if(k>(int)keys.size())keys.resize(k);
@@ -97,6 +104,15 @@ inline Input compile_paths(const string& name,bool shield){
     record(e,v.len,widths[e]);
 #endif
    }
+  }
+ }
+ if(streamed){
+  a.terminal=move(terminal);
+  a.forest.resize(n);
+  for(int e=0;e<n;e++){
+   auto& v=s[e];
+   a.forest[e]={v.above,v.depth,v.group,v.depth-widths[e]+v.len,v.suffix};
+   total-=i64(v.count)*((v.suffix>=0)+(v.len>0&&v.parent==v.above));
   }
  }
  vector<Run> tmp;

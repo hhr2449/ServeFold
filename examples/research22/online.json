@@ -1,0 +1,6 @@
+{
+  "kind": "online",
+  "study": "../online20/study.json",
+  "budget": {"max_gpus": 2, "max_gpu_ns": 250000000},
+  "objective": "joint"
+}

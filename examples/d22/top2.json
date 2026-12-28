@@ -1,0 +1,292 @@
+{
+  "schema": "cluster22/1",
+  "source": "synthetic/top2-ranks",
+  "page_bytes": 8,
+  "budget_nano": 1500,
+  "links": {
+    "ioa": [
+      0,
+      4
+    ],
+    "iob": [
+      0,
+      4
+    ],
+    "tor": [
+      0,
+      8
+    ],
+    "backup": [
+      0,
+      8
+    ]
+  },
+  "routes": {
+    "a>x": [
+      "ioa",
+      "tor"
+    ],
+    "x>a": [
+      "tor",
+      "ioa"
+    ],
+    "a>y": [
+      "ioa",
+      "tor"
+    ],
+    "y>a": [
+      "tor",
+      "ioa"
+    ],
+    "b>x": [
+      "iob",
+      "tor"
+    ],
+    "x>b": [
+      "tor",
+      "iob"
+    ],
+    "b>y": [
+      "iob",
+      "tor"
+    ],
+    "y>b": [
+      "tor",
+      "iob"
+    ],
+    "a>d": [
+      "tor"
+    ],
+    "b>e": [
+      "tor"
+    ]
+  },
+  "cards": {
+    "a": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "b": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "x": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "y": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "d": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "e": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    }
+  },
+  "prices": {
+    "M": {
+      "X": {
+        "p0": [
+          0,
+          1,
+          4
+        ],
+        "expert.0": [
+          2,
+          2,
+          8
+        ],
+        "expert.1": [
+          2,
+          2,
+          8
+        ],
+        "decode": [
+          0,
+          1,
+          2
+        ],
+        "expert.2": [
+          2,
+          2,
+          8
+        ],
+        "expert.3": [
+          2,
+          2,
+          8
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "id": 7,
+      "attempt": 0,
+      "dispatch_id": 0,
+      "arrival_ns": 0,
+      "deadline_ns": 180,
+      "model": "M",
+      "prompt": 4,
+      "pages": 1,
+      "steps": 1,
+      "replica": "r0",
+      "gates": [
+        [
+          "0",
+          "1"
+        ],
+        [
+          "0",
+          "1"
+        ],
+        [
+          "0",
+          "1"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "attempt": 0,
+      "dispatch_id": 1,
+      "arrival_ns": 0,
+      "deadline_ns": 180,
+      "model": "M",
+      "prompt": 4,
+      "pages": 1,
+      "steps": 1,
+      "replica": "r1",
+      "gates": [
+        [
+          "0",
+          "2"
+        ],
+        [
+          "0",
+          "3"
+        ],
+        [
+          "2",
+          "3"
+        ],
+        [
+          "1",
+          "3"
+        ]
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "name": "skew",
+      "case": "moe",
+      "placement": {
+        "r0": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "d",
+          "experts": {
+            "0": "x",
+            "1": "x",
+            "2": "y",
+            "3": "y"
+          },
+          "top_k": 2,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "r1": {
+          "model": "M",
+          "pipeline": [
+            "b"
+          ],
+          "decode": "e",
+          "experts": {
+            "0": "x",
+            "1": "x",
+            "2": "y",
+            "3": "y"
+          },
+          "top_k": 2,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        }
+      },
+      "routes": {}
+    },
+    {
+      "name": "remap",
+      "case": "moe",
+      "placement": {
+        "r0": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "d",
+          "experts": {
+            "0": "x",
+            "1": "y",
+            "2": "x",
+            "3": "y"
+          },
+          "top_k": 2,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "r1": {
+          "model": "M",
+          "pipeline": [
+            "b"
+          ],
+          "decode": "e",
+          "experts": {
+            "0": "x",
+            "1": "y",
+            "2": "x",
+            "3": "y"
+          },
+          "top_k": 2,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        }
+      },
+      "routes": {}
+    }
+  ]
+}

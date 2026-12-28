@@ -1,0 +1,21 @@
+{
+  "schema": "ServeFold.kvready22/1",
+  "points": [
+    {
+      "kv": 384,
+      "transfer": 19670620,
+      "service_ready": 135209208,
+      "service": 226818647
+    },
+    {
+      "kv": 640,
+      "transfer": 32850892,
+      "service_ready": 212974784,
+      "service": 304966074
+    }
+  ],
+  "unit": "ns",
+  "source": "88a75ecd3daa35b1c5d8ea574f874469ee6884797e383e007fd97e52c45de1f2",
+  "engine": "Qwen3-8B-BF16-vLLM0.31.0-ExampleConnector",
+  "transport": "AF_UNIX"
+}

@@ -1,0 +1,23 @@
+{
+  "period": 8370000,
+  "arrivals": [
+    [
+      1,
+      1,
+      1
+    ],
+    [
+      4185001,
+      1,
+      2
+    ]
+  ],
+  "burst": [],
+  "pages": 2,
+  "batch": 2,
+  "budget": 2,
+  "fair": 1,
+  "clock": "position",
+  "probe": true,
+  "enclose": true
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "cluster",
+  "trace": "../live18/requests.csv",
+  "pool": "../live18/pool.json",
+  "route": "kv",
+  "engine": "kv-live",
+  "interaction": "../live18/interaction.json",
+  "routes": true
+}

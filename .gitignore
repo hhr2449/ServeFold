@@ -6,5 +6,11 @@ __pycache__/
 *.kvt
 !examples/ouro.kvt
 *.bin
-core
-core.*
+!profiles/rtx4090-qwen3-8b.bin
+/core
+/core.*
+/C22.json
+/C22.sum
+/demo/
+/demo.html
+/result.json

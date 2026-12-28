@@ -1,0 +1,414 @@
+{
+  "schema": "cluster22/1",
+  "source": "synthetic/d22-loanfork",
+  "page_bytes": 8,
+  "budget_nano": 3000,
+  "links": {
+    "ioa": [
+      0,
+      4
+    ],
+    "iob": [
+      0,
+      4
+    ],
+    "tor": [
+      0,
+      8
+    ],
+    "backup": [
+      0,
+      8
+    ]
+  },
+  "routes": {
+    "a>x": [
+      "ioa",
+      "tor"
+    ],
+    "x>a": [
+      "tor",
+      "ioa"
+    ],
+    "a>y": [
+      "ioa",
+      "tor"
+    ],
+    "y>a": [
+      "tor",
+      "ioa"
+    ],
+    "b>x": [
+      "iob",
+      "tor"
+    ],
+    "x>b": [
+      "tor",
+      "iob"
+    ],
+    "b>y": [
+      "iob",
+      "tor"
+    ],
+    "y>b": [
+      "tor",
+      "iob"
+    ],
+    "a>d": [
+      "tor"
+    ],
+    "b>e": [
+      "tor"
+    ],
+    "q>ram": [
+      "tor"
+    ],
+    "ram>near": [
+      "tor",
+      "iob"
+    ],
+    "near>remote": [
+      "tor",
+      "ioa"
+    ],
+    "a>e": [
+      "iob"
+    ]
+  },
+  "cards": {
+    "a": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "b": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "x": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "y": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "d": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "e": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 8,
+      "rate": 1
+    },
+    "q": {
+      "kind": "Y",
+      "pages": 2,
+      "models": [
+        "N"
+      ],
+      "rate": 2
+    },
+    "near": {
+      "kind": "Y",
+      "pages": 1,
+      "models": [
+        "N"
+      ],
+      "rate": 2
+    },
+    "remote": {
+      "kind": "Y",
+      "pages": 1,
+      "models": [
+        "N"
+      ],
+      "rate": 2,
+      "borrow": [
+        "q",
+        1
+      ]
+    }
+  },
+  "prices": {
+    "M": {
+      "X": {
+        "p0": [
+          0,
+          1,
+          4
+        ],
+        "expert.0": [
+          2,
+          2,
+          8
+        ],
+        "expert.1": [
+          2,
+          2,
+          8
+        ],
+        "decode": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    "N": {
+      "Y": {
+        "p0": [
+          1,
+          1,
+          2
+        ],
+        "decode": [
+          3,
+          2,
+          2
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "id": 7,
+      "attempt": 0,
+      "dispatch_id": 0,
+      "arrival_ns": 0,
+      "deadline_ns": 120,
+      "model": "M",
+      "prompt": 4,
+      "pages": 1,
+      "steps": 1,
+      "replica": "r0",
+      "gates": [
+        [
+          "0"
+        ],
+        [
+          "1"
+        ],
+        [
+          "0"
+        ],
+        [
+          "1"
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "attempt": 0,
+      "dispatch_id": 1,
+      "arrival_ns": 8,
+      "deadline_ns": 120,
+      "model": "M",
+      "prompt": 4,
+      "pages": 1,
+      "steps": 1,
+      "replica": "r1",
+      "gates": [
+        [
+          "0"
+        ],
+        [
+          "1"
+        ],
+        [
+          "0"
+        ],
+        [
+          "1"
+        ]
+      ]
+    },
+    {
+      "id": 9,
+      "attempt": 0,
+      "dispatch_id": 2,
+      "arrival_ns": 1,
+      "deadline_ns": 90,
+      "model": "N",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1,
+      "cancel_ns": 5
+    },
+    {
+      "id": 9,
+      "attempt": 1,
+      "dispatch_id": 3,
+      "arrival_ns": 6,
+      "deadline_ns": 105,
+      "model": "N",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 2,
+      "growth": {
+        "1": 1
+      }
+    },
+    {
+      "id": 11,
+      "attempt": 0,
+      "dispatch_id": 4,
+      "arrival_ns": 9,
+      "deadline_ns": 140,
+      "model": "N",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1,
+      "cancel_ns": 90
+    },
+    {
+      "id": 12,
+      "attempt": 0,
+      "dispatch_id": 5,
+      "arrival_ns": 92,
+      "deadline_ns": 6,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1,
+      "replica": "probe"
+    }
+  ],
+  "layouts": [
+    {
+      "name": "together",
+      "case": "joint",
+      "placement": {
+        "r0": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "d",
+          "experts": {
+            "0": "x",
+            "1": "y"
+          },
+          "top_k": 1,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "r1": {
+          "model": "M",
+          "pipeline": [
+            "b"
+          ],
+          "decode": "e",
+          "experts": {
+            "0": "x",
+            "1": "y"
+          },
+          "top_k": 1,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "N": {
+          "pipeline": [
+            "q"
+          ],
+          "via": [
+            "ram",
+            "near"
+          ],
+          "decode": "remote"
+        },
+        "probe": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "e"
+        }
+      }
+    },
+    {
+      "name": "dedicated",
+      "case": "joint",
+      "placement": {
+        "r0": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "d",
+          "experts": {
+            "0": "x",
+            "1": "y"
+          },
+          "top_k": 1,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "r1": {
+          "model": "M",
+          "pipeline": [
+            "b"
+          ],
+          "decode": "e",
+          "experts": {
+            "0": "x",
+            "1": "y"
+          },
+          "top_k": 1,
+          "expert_bytes": 1,
+          "expert_stage": 0
+        },
+        "N": {
+          "pipeline": [
+            "q"
+          ],
+          "via": [
+            "ram",
+            "near"
+          ],
+          "decode": "remote"
+        },
+        "probe": {
+          "model": "M",
+          "pipeline": [
+            "a"
+          ],
+          "decode": "e"
+        }
+      },
+      "routes": {
+        "a>e": [
+          "ioa"
+        ]
+      }
+    }
+  ],
+  "hosts": {
+    "ram": 1
+  },
+  "trace_pages": true,
+  "fork_at": 5
+}

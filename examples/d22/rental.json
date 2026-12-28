@@ -1,0 +1,205 @@
+{
+  "schema": "cluster22/1",
+  "source": "synthetic/rental-cut",
+  "page_bytes": 1000,
+  "budget_nano": 126,
+  "links": {
+    "shared": [
+      0,
+      10
+    ],
+    "alt": [
+      0,
+      10
+    ]
+  },
+  "routes": {
+    "p0>d0": [
+      "shared"
+    ],
+    "p1>d1": [
+      "shared"
+    ],
+    "p2>d0": [
+      "alt"
+    ]
+  },
+  "cards": {
+    "p0": {
+      "kind": "fast",
+      "models": [
+        "A"
+      ],
+      "pages": 1,
+      "rate": 3
+    },
+    "p1": {
+      "kind": "fast",
+      "models": [
+        "B"
+      ],
+      "pages": 1,
+      "rate": 3
+    },
+    "p2": {
+      "kind": "eco",
+      "models": [
+        "A"
+      ],
+      "pages": 1,
+      "rate": 1
+    },
+    "d0": {
+      "kind": "eco",
+      "models": [
+        "A"
+      ],
+      "pages": 1,
+      "rate": 1
+    },
+    "d1": {
+      "kind": "eco",
+      "models": [
+        "B"
+      ],
+      "pages": 1,
+      "rate": 1
+    }
+  },
+  "prices": {
+    "A": {
+      "fast": {
+        "p0": [
+          0,
+          2,
+          1
+        ]
+      },
+      "eco": {
+        "p0": [
+          0,
+          6,
+          1
+        ],
+        "decode": [
+          0,
+          1,
+          1
+        ]
+      }
+    },
+    "B": {
+      "fast": {
+        "p0": [
+          0,
+          2,
+          1
+        ]
+      },
+      "eco": {
+        "decode": [
+          0,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "id": 101,
+      "attempt": 0,
+      "dispatch_id": 0,
+      "arrival_ns": 0,
+      "deadline_ns": 18,
+      "model": "B",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 100,
+      "attempt": 0,
+      "dispatch_id": 1,
+      "arrival_ns": 4,
+      "deadline_ns": 18,
+      "model": "A",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    }
+  ],
+  "layouts": [
+    {
+      "name": "shared_fast",
+      "case": "rental",
+      "service": "weighted",
+      "routes": {},
+      "placement": {
+        "A": {
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d1"
+        }
+      }
+    },
+    {
+      "name": "split_fast",
+      "case": "rental",
+      "service": "weighted",
+      "routes": {
+        "p0>d0": [
+          "alt"
+        ]
+      },
+      "placement": {
+        "A": {
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d1"
+        }
+      }
+    },
+    {
+      "name": "split_eco",
+      "case": "rental",
+      "service": "weighted",
+      "routes": {
+        "p0>d0": [
+          "alt"
+        ]
+      },
+      "placement": {
+        "A": {
+          "pipeline": [
+            "p2"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d1"
+        }
+      }
+    }
+  ],
+  "rental": "placement",
+  "fork_at": 1,
+  "trace_pages": true
+}

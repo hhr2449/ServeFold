@@ -1,0 +1,6 @@
+arrival_ns,input_length,output_length,prefix
+0,40,4,0
+0,40,2,0
+0,8,2,
+12000000,17,1,0
+99000000,17,1,0

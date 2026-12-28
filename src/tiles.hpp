@@ -58,6 +58,12 @@ struct Replay {
  vector<Result> qs;
  Stats m;
  i64 actual=0,reused=0,cross=0,rolled_back=0,physical=0;
+ size_t peak_rows=0,peak_index=0,peak_pool=0;
+ void observe(const Array8& e){
+  peak_rows=max(peak_rows,capacity_bytes(e.qs));
+  peak_index=max(peak_index,capacity_bytes(e.live)+e.peak_wait*sizeof(int));
+  peak_pool=max(peak_pool,e.pool.pool_bytes()+e.pool.buffer_bytes());
+ }
  ostringstream proof;
  Replay(const Input& a,Conf config,Index& ix,i64 id):input(a),c(config),index(ix),ordinal(id){
   qs.reserve(a.rows.size());
@@ -71,7 +77,7 @@ struct Replay {
  void fallback(){
   ++rolled_back;
   Array8 full(input,c);
-  full.run();
+  full.run();observe(full);
   auto wasted=m;
   m=full.m;
   actual+=m.done;
@@ -99,7 +105,7 @@ struct Replay {
     // A piece has a local N. Only global late counts justify rejecting.
     config.first_limit=config.end_limit=INT64_MAX;
     Array8 e(slice.part,config);
-    e.run();
+    e.run();observe(e);
     charge(e.m);
     if(e.m.now>slice.next){fallback();return;}
     if(slice.cache.size()==8)slice.cache.pop_front();
@@ -125,7 +131,16 @@ struct Replay {
   }
  }
 };
-inline void describe(ostream& o,const Input&,Replay& r){
+inline void describe(ostream& o,Footprint& bytes,Replay& r){
+ bytes.state=capacity_bytes(r.qs)+r.peak_rows;
+ bytes.request_index=r.peak_index;
+ bytes.cache=r.peak_pool;
+ if(r.actual)bytes.work=sizeof(Array8);
+ bytes.request_index+=sizeof(Index);
+ for(const auto& slice:r.index.slices){
+  bytes.input+=sizeof(Slice)+capacity_bytes(slice.part.rows)+capacity_bytes(slice.part.arrivals);
+  for(const auto& part:slice.cache)bytes.state+=sizeof(Piece)+capacity_bytes(part.rows);
+ }
  o<<",\"physical_iterations\":"<<r.physical<<",\"simulated_requests\":"<<r.actual
   <<",\"reused_requests\":"<<r.reused<<",\"capacity_requests\":"<<r.cross
   <<",\"rollbacks\":"<<r.rolled_back<<",\"proof\":["<<r.proof.str()<<"]"

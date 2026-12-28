@@ -1,0 +1,9 @@
+0
+task 0 0 0 0
+task 1 1 1 0
+allow 0 0 0
+allow 0 0 1
+allow 1 0 0
+retry 0 5 1 0
+slo 0 0 40 40
+slo 1 1 21 21

@@ -1,0 +1,8 @@
+{
+  "trace": "../live18/requests.csv",
+  "pool": "../live18/pool.json",
+  "interaction": "interaction.json",
+  "route": "kv",
+  "admission": "known",
+  "model": "position"
+}

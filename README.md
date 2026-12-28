@@ -1,66 +1,75 @@
-# ServeFold 0.1.0-rc1
+# ServeFold
 
-ServeFold is a CPU simulator for one continuously batched LLM serving pool. Given arrival times and fixed prompt and output lengths, it finds the smallest KV page budget in a candidate set that meets two latency limits. It preserves integer nanoseconds and can export a row for every request.
+**CPU simulation for LLM serving, capacity planning and routing studies.**
 
-## Quick start
+[V22-dev.28](CHANGELOG.md) · [Build](#build-from-source) · [First study](#route-one-request) · [Upstream cases](examples/upstream-studies/README.md) · [简体中文](docs/start-zh.md)
 
-Use a little-endian Linux system or WSL Ubuntu with GCC 11 or newer, GNU Make, coreutils and Python 3.10 or newer. The four commands use the Python standard library. Run them from the repository root with fresh output paths.
+What happens to the rest of the queue when you send one request to a different GPU? ServeFold replays a workload, changes one dispatch and lets later scheduling decisions respond to the new state. You can trace the effect on individual requests, check latency targets and compare the cost of the configurations that pass.
 
-~~~bash
-make && ./servefold run examples/requests.csv --pages 4096 --chunk 64 --requests --out out/one
-~~~
+The first study runs on a Linux CPU with 12 synthetic requests. It requires no model weights, GPU or inference service.
 
-This builds for the current CPU. For a portable binary on the same architecture, run `make CXXFLAGS='-O2 -Wall -Wextra'` in a clean checkout. The build records its compiler, flags and source hashes in `bin/servefold.build.txt`. Rebuild from clean sources when changing flags.
+## Build from source
 
-## From requests to a decision
+Use Linux x86-64 or WSL Ubuntu on the Linux filesystem. Install Git, GNU Make, GCC and G++ with C++20 support, coreutils, Python 3.10+ and SQLite 3.15+. The reference integration used GCC 13. Some optional trace readers require PyArrow.
 
-The example has 64 simultaneous requests. The first two prompts are 8,192 tokens long. The remaining 62 requests each ask for 128 output tokens. The run above should complete all 64 requests with no preemption. Its p90 time to first token (TTFT) is 12,604,222 ns. Read `out/one/requests_0.csv` to inspect the individual requests.
+```sh
+git clone https://github.com/hhr2449/ServeFold.git
+cd ServeFold
+make -j2 PYTHON=python3 research22
+./servefold --version
+```
 
-~~~bash
-./servefold search examples/requests.csv --grid examples/small.json --workers 1 --out out/surface
-./servefold pick out/surface/surface.csv --ttft-ms 500 --finish-s 20
-./servefold ask examples/requests.csv --grid examples/small.json --ttft-ms 500 --finish-s 20 --out out/decision
-~~~
+For the [two-replica cache example](examples/upstream-studies/vllm-69910/README.md) alone, `make head` builds the single engine it needs. For a relocatable offline installer and the Python SDK, follow [the packaging guide](docs/public-source.md) from a fresh checkout.
 
-The grid contains 12 candidates. Both selectors return `optimal` at ordinal 0. That means **1,024 pages, batch 64, budget 2,048, chunk 64, FCFS**. The chosen run has 62 preemptions and finishes in 2.184361362 simulated seconds. The two limits are inclusive. These are behavioral predictions under the simulator's clock.
+## Route one request
 
-| Command | Use it to | Main files |
-|---|---|---|
-| `run` | Inspect one configuration | `surface.csv`, optional `requests_0.csv` |
-| `search` | Obtain every candidate's metrics | `surface.csv`, `metrics.jsonl` |
-| `pick` | Change limits without replay | JSON on stdout |
-| `ask` | Start without a surface and stop once the answer is proved | `decision.json`, `decision.csv`, `metrics.jsonl` |
+Run in the repository root. Use fresh output paths for every run.
 
-Use `--drain-s` in place of `--finish-s` to measure the interval from the last arrival. Finish starts at the first arrival. Both end at the final completion. The objective minimizes pages, breaking ties by the original grid ordinal. A result of `infeasible` applies to the supplied candidate set. An `unknown` decision lists unresolved ordinals and any best known candidate. The count `feasible_seen` in an early query covers only completed or certified rows.
+```sh
+R=examples/research22
+./servefold research --config "$R/two-windows.json" \
+  --trace "$R/two-windows.csv" --out demo --html demo.html > result.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+result = json.loads(Path("result.json").read_bytes())["result"]
+for window in result["windows"]:
+    for row in window["rows"]:
+        print(window["window"], row["candidate"], row["good"], row["needed"])
+print(result["all_windows_cost"])
+PY
+```
 
-## Shared prefixes and dynamic grants
+Open `demo.html` locally. Each window starts cold. A request passes if **both** its first token arrives within 10 ms and its last token within 20 ms. The 80% target requires at least five of the same six requests to pass both limits in each window.
 
-~~~bash
-./servefold run examples/ouro.kvt --pages 2048 --batch 64 --budget 2048 --chunk 64 --epoch 16,512,256 --requests --out out/ouro
-~~~
+| Policy | Window 0 | Window 1 |
+| --- | ---: | ---: |
+| One replica, either policy | 0/6 | 0/6 |
+| Two replicas, least load | 4/6 | 2/6 |
+| Two replicas, KV affinity | 3/6 | 3/6 |
 
-This attributed [shared trace](examples/ouro.json) has 2,048 requests. Every 16 logical rounds the token budget and per-request chunk limit alternate between (2048,64) and (512,256). The expected preemption count is 24,039. To examine one round at a time with a page-level model use `--engine reference`. See [NOTICE](NOTICE) for sample licensing.
+Under this synthetic clock, no candidate meets the original goal. The bundled 20/30 ms review selects two replicas with least-load routing. The intervention moves only `beta-00` in window 1 from replica 0 to replica 1. Look at `demo/w1/m2/control/alternate-diff/impact.csv` to see who else was affected. Match records by window and request ID. Both windows contain a local ID of zero.
 
-## Bring your own input
+## Choose a workflow
 
-~~~csv
-arrival_ns,input_length,output_length
-0,256,32
-5000000,512,64
-~~~
+| Question | Starting point |
+| --- | --- |
+| How do chunked prefill, admission, page reuse and preemption interact? | [Scheduler semantics and clocks](docs/semantics.md) · [Shared prefixes](docs/prefix.md) |
+| Can one deployment meet a joint service target across different windows? | [Two-window configuration](examples/research22/two-windows.json) · [Trace and intervention guide](docs/transfer22.md) |
+| Which requests change after an intervention? | [Paired replay](docs/research22.md) · [Multiple intervention points](docs/sweep22.md) |
+| Can a stored run answer a new latency target? | [Exact statistics and archive formats](docs/metrics22.md) |
+| How do I model placement, resource contention, prefill/decode separation and generation? | [Workflows](docs/workflows22.md) · [Distributed execution](docs/pd20.md) · [Decoding choices](docs/decoder-set22.md) |
+| How do I import public workloads? | [Trace adapters](experiments/workflow22/README.md) · [Input preparation](docs/ingest20.md) |
 
-Use nonnegative, nondecreasing integer nanoseconds or a `timestamp` column in milliseconds. Nonpositive lengths are skipped and counted. CSV rows are normalized to the first valid arrival and have private prefixes. Automatic prefix caching (APC) is on by default, so a preempted request can reuse its resident full pages. Use `--apc off` for a cold restart. Trusted KVT1 files carry the APC flag, shared identities and optional task dependencies.
+## Questions from upstream projects
 
-The [example grid](examples/small.json) shows the five ordered axes. A JSON array of objects with these five scalar fields and optional nonnegative `ordinal` also works. Use `--subset primary` with a named filter in the [public application grid](experiments/application/grid.json). The same output directory can be resumed with the original command plus `--resume`. Use `--seconds` to stop dispatching new waves after a soft deadline. A completed wave is always collected.
+In one [vLLM routing example](examples/upstream-studies/vllm-69910/README.md), affinity saves 640 prefill tokens but places eight returning requests on a replica with six slots. The example shows how output length can reverse the latency comparison. The [case index](examples/upstream-studies/README.md) also covers capacity search, missing metrics, sample budgets and clock boundaries. It separates simulated evidence from independent measurements and links to the original discussions.
 
-### Return order matters
+## Scope and evidence
 
-`make head` builds the optional alternative for `--reclaim head`. It returns anonymous pages before cached pages. The default `--reclaim tail` places these returns behind earlier available pages. Cached whole pages still follow release order. This choice can change the next victim, the prefix hit and even which capacity passes a service objective. Select the rule used by the system being studied.
+- ServeFold uses supplied arrival times, lengths, policies and timing models. Some workflows also model dependencies and online feedback. Each workflow has its own supported combinations.
+- The engines can advance stable execution spans, reuse eligible state and recheck thresholds from archived results. Savings depend on workload and output requirements. [Reuse conditions](docs/reuse22.md) describe the limits.
+- A correct scheduling replay can still miss a real device deadline. Check the [timing model](docs/device.md) and [held-out examples](docs/holdout22.md) before using a prediction for deployment.
+- The [public source notes](docs/public-source.md) identify omitted inputs, the original validation scope and optional dependencies. Some older manuals refer to separate research archives. Only load trusted native plugins and Python policies.
 
-## Research examples and limitations
-
-* [Public input adapters](experiments/workload/README.md), [scale runs](experiments/scale/README.md) and the [Qwen B application](experiments/application/README.md) cover raw data through time-separated validation. The development choice saved 43.75% of pages. No candidate in the 10,240-cell transfer grid met the original TTFT limit.
-* [Model and file formats](docs/semantics.md) define scheduling, clocks and output metrics. [Exact reuse](docs/methodology.md) describes validity conditions. [Reproduction](docs/reproduction.md) covers differential checks and paired experiments. [Limits](docs/known_limits.md) lists unsupported cases.
-* The model assumes fixed lengths in one pool. The default synthetic clock is useful for controlled comparisons. Estimating a deployment requires calibration against that deployment.
-
-For command options run `./servefold --help` or `./servefold ask --help`.
+See [NOTICE](NOTICE) for attribution. The included Ouro sample has its own license. This repository has no project-wide open-source license.

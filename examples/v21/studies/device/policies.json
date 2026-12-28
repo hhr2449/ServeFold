@@ -1,0 +1,112 @@
+{
+  "common": {
+    "templates": "templates.txt",
+    "jobs": "jobs.pd",
+    "rules": "rules.flow",
+    "steps": "hidden3.steps",
+    "cluster": "eight.cfg",
+    "windows": "shift.windows",
+    "host_pages": 4,
+    "topology": "paths:network.paths",
+    "memory": "rank.memory",
+    "clock": "tensor:tensor.cfg",
+    "draft_ns": 1,
+    "audit": true,
+    "share_links": true,
+    "wire_routes": "shared.routes",
+    "pd_pages": "long",
+    "cache": [
+      "watch:1",
+      1,
+      0,
+      0,
+      "copy"
+    ],
+    "execution": "feedback",
+    "step_stats": true
+  },
+  "runs": {
+    "local": {
+      "online": [
+        "builtin",
+        0,
+        0
+      ]
+    },
+    "assigned": {
+      "online": [
+        "so21:../../../../bin/assigned.dll",
+        0,
+        0
+      ]
+    },
+    "delayed": {
+      "online": [
+        "builtin",
+        0,
+        1
+      ]
+    }
+  },
+  "budget": {
+    "cards": 32,
+    "pages": 454,
+    "cost_nano": 96000
+  },
+  "rates": {
+    "local": {
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2,
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3
+    },
+    "assigned": {
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2,
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3
+    },
+    "delayed": {
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2,
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3
+    }
+  }
+}

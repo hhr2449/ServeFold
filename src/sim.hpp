@@ -11,6 +11,7 @@
 #endif
 struct Stats {
  int peak_live=0,min_free=INT_MAX;
+ size_t victim_bytes=0;
  void observe(int active,int free_pages){
   peak_live=max(peak_live,active);
   min_free=min(min_free,free_pages);
@@ -19,13 +20,14 @@ struct Stats {
  size_t cursor=0;
  bool rejected=false;
  i64 initial_hits=0,reprocessed=0,redo_tokens=0;
- void end_lease(Req&r){
+ void end_lease(BasicReq&r){
   redo_tokens+=max(0,min(r.c,r.peak_c)-r.entered_h);
   r.peak_c=max(r.c,r.peak_c);
  }
  i64 steps=0,pure=0,computed=0,admit=0,evict=0,hits=0,outRest=0,now=0,done=0;
  i64 stops=0,capstops=0,generated=0,client=0;
  i64 jumps=0,skipped=0,checks=0,guards=0,avoided=0,visits=0;
+ i64 direct_guards=0,mixed_guards=0,guard_jumps=0,depth_guards=0,overlap_scans=0;
  i64 failed=0,wake_pub=0,blocked_rounds=0;
  i64 ignored_pub=0,idle_ns=0;
  i64 cross_pubs=0,cross_jumps=0;
@@ -53,31 +55,37 @@ struct Engine {
  Conf cfg;
  Stats m;
  Memory pool;
- vector<Req> qs;
+ using Request=conditional_t<is_same_v<Memory,Private15>,BasicReq,
+               conditional_t<is_same_v<Memory,Anon15>,TailReq,Req>>;
+ vector<Request> qs;
  vector<int> live,successor,prior;
 #ifdef V8_ACCOUNT
  vector<int> just_admitted;
 #endif
  deque<int> wait;
+ size_t peak_wait=0;
  using Event=pair<i64,int>;
  vector<int> by_rank;
  int priority(int j)const{return cfg.priority?(*cfg.priority)[j]:j;}
- priority_queue<Event,vector<Event>,greater<Event>> events;
+ struct Events:priority_queue<Event,vector<Event>,greater<Event>>{
+  size_t bytes()const{return this->c.capacity()*sizeof(Event);}
+ } events;
  int idx=0,started=0;
  vector<int> remaining;
  void launch(i64 base){
   if(started==(int)remaining.size())return;
-  for(int j:in.roots[started++])events.emplace(base+in.rows[j].ts,priority(j));
+  for(int j:in.roots[started++])events.emplace(time_after(base,in.rows[j].ts),priority(j));
  }
  void complete(int j){
 #ifdef QWEN
   controller->client.complete(j,m.now);return;
 #endif
+  if(cfg.flow){cfg.flow->finish(*this,j);return;}
   const auto &a=in.rows[j];
   if(a.tree<0)return;
   for(auto [v,d]:a.after){
    auto &r=qs[v];
-   r.ready=max(r.ready,m.now+d);
+   r.ready=max(r.ready,time_after(m.now,d));
    if(!--r.pending)events.emplace(r.ready,priority(v));
   }
   if(!--remaining[a.tree])launch(m.now);
@@ -89,9 +97,11 @@ struct Engine {
 #endif
   Event e=events.empty()?Event{INT64_MAX,-1}:events.top();
   if(idx<(int)in.arrivals.size()){
-   int j=in.arrivals[idx];e=min(e,Event{in.rows[j].ts,priority(j)});
+   int j=in.arrivals[idx];
+   Event candidate{in.rows[j].ts,priority(j)};
+   if(e.second<0||candidate<e)e=candidate;
   }
-  if(e.first>=cfg.cutoff)return {INT64_MAX,-1};
+  if(e.second<0||(cfg.cutoff!=INT64_MAX&&e.first>=cfg.cutoff))return {INT64_MAX,-1};
   if(cfg.priority)e.second=by_rank[e.second];
   return e;
  }
@@ -142,7 +152,7 @@ struct Engine {
   return;
 #endif
   while(true){
-   auto [t,j]=next();if(t>m.now)return;
+   auto [t,j]=next();if(j<0||t>m.now)break;
    if(in.rows[j].tree<0)idx++;else events.pop();
    if constexpr(requires{pool.observe(j,qs);})
     if(cfg.registration==Conf::Online)pool.observe(j,qs);
@@ -150,10 +160,14 @@ struct Engine {
     if(cfg.registration==Conf::Depth)observe_depth(j);
    qs[j].ts=t;wait.push_back(j);m.client++;
   }
+  // A preemption round does not admit. Between drains the queue can
+  // therefore only shrink, or grow until the following drain.
+  peak_wait=max(peak_wait,wait.size());
  }
 #ifdef QWEN
  QClient* controller=nullptr;
 #endif
+ int external_id(int j)const{return j;}
  int target(int j)const{
 #ifdef QWEN
   return controller->client.length(j);
@@ -187,13 +201,13 @@ struct Engine {
  // While blocked there are no new successful pins or releases.
  // Evicting an unpinned old first copy always costs one free page.
  // A longer prefix requires the exact first missing page to appear.
- void watch_gap(const Row& a,const Req& r,int h){
+ void watch_gap(const Row& a,const BasicReq& r,int h){
   gap_depth=h;
   gap_key=h<(a.p+r.out-1)/P?edge_at(a,h):-1;
  }
  explicit Engine(const Input &i,Conf c):in(i),cfg(c),pool(c.cap,i),qs(i.rows.size()),remaining(i.size){
   if constexpr(Group){
-   static_assert(limit==Histogram&&P==16);
+   static_assert(limit==Histogram);
    if(c.batch>64||c.fixed||c.cutoff!=INT64_MAX||c.timeout!=INT64_MAX||
       c.cross||(c.chunk!=INT_MAX&&(c.mode<74||c.mode>76))||(c.registration!=Conf::Immediate&&c.registration!=Conf::Depth))
     throw invalid_argument("prefix requires batch<=64, full run, default or table clock, immediate or depth");
@@ -208,10 +222,13 @@ struct Engine {
   for(int j=0;j<(int)qs.size();j++){
    auto&a=in.rows[j];auto&r=qs[j];r.id=j;
    r.pending=a.incoming;r.eager=a.eager;
+   if(cfg.atomic_prefill&&(a.p+a.d-1>cfg.budget||cfg.chunk!=INT_MAX))
+    throw invalid_argument("atomic prefill requires budget for every complete recomputation and no chunk limit");
    if(pages(a.p+a.d-1)>cfg.cap)throw runtime_error("sequence larger than pool");
    m.outRest+=a.d-1;
   }
   #ifndef QWEN
+  if(cfg.flow)cfg.flow->begin(*this);
   for(int t=0;t<min(cfg.lanes,(int)remaining.size());t++)launch(0);
 #endif
  }
@@ -328,7 +345,7 @@ struct Engine {
    x+=r.c+1;
   }
   PHASE(forecast);
-  auto cost=[&](i64 h){
+  auto cost=[&](i64 h)->WideTime{
    #ifdef QWEN
    return controller->clock.decode(b,x-5000000-40001*b,h);
 #endif
@@ -339,21 +356,27 @@ struct Engine {
   // Even a queued online reader can flush a producer and make subsequent
   // publications eager. Drain before doing any work in the arrival round.
   i64 horizon=cfg.timeout;
+  bool bounded=horizon!=INT64_MAX;
+  auto stop_at_arrival=[&]{
+   auto [t,j]=next();
+   if(j>=0){horizon=min(horizon,t);bounded=true;}
+  };
   if constexpr(Kind==Visible||Sparse)if(front.n>front.fixed&&cfg.registration==Conf::Depth)
-   horizon=min(horizon,next().first);
+   stop_at_arrival();
   if((!full&&wait.empty())||(merging&&(cfg.registration==Conf::Online||cfg.registration==Conf::Depth)))
-   horizon=min(horizon,next().first);
+   stop_at_arrival();
   bool integrate=false;
   i64 integrated=0;
 #ifdef QWEN
   integrate=controller->clock.method>=2;
 #endif
-  if(!integrate&&horizon<INT64_MAX){
+  if(!integrate&&bounded){
    i64 diff=horizon-m.now;
-   if(cost(k)>diff){
+   // The cumulative cost may reach an arrival and then stay flat.
+   if(cost(k)>=diff){
     int l=1,u=k;
     while(l<u){int mid=(l+u)/2;if(cost(mid)>=diff)u=mid;else l=mid+1;}
-    bound(l,horizon==cfg.timeout?m.stop_timeout:m.stop_arrival);
+    bound(l,cfg.timeout!=INT64_MAX&&horizon==cfg.timeout?m.stop_timeout:m.stop_arrival);
    }
   }
   PHASE(scheduler);
@@ -397,7 +420,7 @@ struct Engine {
    integrated=dt;
   }else
 #endif
-  if(cost(k)>cfg.timeout-m.now){
+  if(cfg.timeout!=INT64_MAX&&cost(k)>cfg.timeout-m.now){
    bound(k-1,m.stop_timeout);if(too_short())return false;
    need=reqPages(k);
   }
@@ -405,9 +428,9 @@ struct Engine {
   if(cfg.dump==1){
    for(int t=1;t<=k;t++){
     int left=pool.freeN-reqPages(t);
-    cout<<"S "<<m.steps+t<<" "<<m.now+cost(t-1)<<" "<<left;
+    cout<<"S "<<m.steps+t<<" "<<time_after(m.now,cost(t-1))<<" "<<left;
     for(int i=0;i<b;i++)cout<<" "<<live[i]<<",1,"<<qs[live[i]].c+t+missing(i)<<",-1";
-    cout<<" F "<<left<<" "<<m.now+cost(t)<<"\n";
+    cout<<" F "<<left<<" "<<time_after(m.now,cost(t))<<"\n";
    }
   }
   PHASE(cache);
@@ -419,7 +442,7 @@ struct Engine {
   if constexpr(Group){if constexpr(!Dense)front.sum+=i64(k)*prefix;m.group_jump+=prefix;}
   for(int i=prefix;i<b;i++){auto &r=qs[live[i]];r.out+=k;r.c+=k;r.computed+=k;}
   m.generated+=i64(k)*b;
-  m.computed+=k*b;m.now+=integrate?integrated:cost(k);m.pure+=k;m.steps+=k;
+  m.computed+=i64(k)*b;m.now=time_after(m.now,integrate?integrated:cost(k));m.pure+=k;m.steps+=k;
   m.jumps++;m.skipped+=k;m.visits+=b;
   if(blocked)m.avoided+=k;
   return true;
@@ -460,6 +483,7 @@ struct Engine {
   if constexpr(Kind==Permanent)opportunities();
 #endif
   int room=cfg.budget;
+  if constexpr(requires{pool.plan20(*this);})pool.plan20(*this);
   i64 dt=5000000,ctx=0,pairs=0;
   int db=0;
   bool pure=true,finishing=false;
@@ -481,6 +505,7 @@ struct Engine {
   for(;s<(int)live.size()&&room;s++){
    int j=live[s];auto&r=qs[j];auto&a=in.rows[j];
    int k=min(min(room,cfg.chunk),a.p+r.out-r.c);
+   if constexpr(requires{pool.grant20(s,k);})k=pool.grant20(s,k);
 #ifdef QWEN
    k=pool.grant(a.p,r.c,a.p+r.out,room);
    if(!k){pure=false;break;}
@@ -507,6 +532,7 @@ struct Engine {
   }
   if(blocked)m.avoided++;
   if((int)live.size()==nr&&s==nr&&!blocked){
+   int prior=0,owed=0;
    while(room&&live.size()<(size_t)cfg.batch&&!wait.empty()){
     int j=wait.front();auto&r=qs[j];auto&a=in.rows[j];
     PHASE(cache);MARK(probe);auto [h,pinned]=pool.probe(a,r);PHASE(scheduler);
@@ -515,6 +541,7 @@ struct Engine {
     k=pool.grant(a.p,h*P,a.p+r.out,room);
     if(!k)break;
 #endif
+    if(cfg.atomic_prefill&&h*P+k<a.p+r.out)break;
     m.checks++;
     if(pages(cfg.reserve?a.p+r.out:h*P+k)-pinned>pool.freeN){
 #ifdef LINEAGE
@@ -527,6 +554,16 @@ struct Engine {
      }
      break;
     }
+    if(cfg.reserve>=2){
+     // Before sampling, a caught-up row may need its next decode page.
+     for(;prior<s;++prior){
+      int v=live[prior],w=in.rows[v].p+qs[v].out;
+      owed+=pages(w+(cfg.reserve==3?P:int(w==qs[v].c)))-pages(qs[v].c);
+     }
+     if(pages(a.p+r.out)-pinned+owed>pool.freeN){++m.failed;break;}
+    }
+    if constexpr(requires{pool.allow20(*this,j,h,pinned,k,room);})
+     if(!pool.allow20(*this,j,h,pinned,k,room))break;
     m.admit++;m.hits+=h*P;pure=false;
     if constexpr(requires{pool.decision(0,0,0);})pool.decision(m.steps,j,h);
     r.hit=h*P;r.hits+=r.hit;
@@ -547,6 +584,7 @@ struct Engine {
   book.step=m.steps;
 #endif
   bool show=cfg.dump==1||cfg.dump==2||(cfg.dump==3&&(!pure||finishing));
+  if(cfg.dump)m.victim_bytes=max(m.victim_bytes,preempted.capacity()*sizeof(int));
   if(show){
    cout<<"S "<<m.steps<<" "<<m.now<<" "<<pool.freeN;
    for(int j:preempted)cout<<" -"<<j;
@@ -576,7 +614,8 @@ struct Engine {
 #ifdef QWEN
   dt=controller->clock.mixed(s-db,cfg.budget-room-db,pkv,db,ctx);
 #endif
-  if(cfg.profile)dt=cfg.profile->mixed(cfg.budget-room,db,ctx,pairs);
+  WideTime elapsed=cfg.profile?cfg.profile->mixed(cfg.budget-room,db,ctx,pairs):dt;
+  if constexpr(requires{pool.price20(*this,s,elapsed);})elapsed=pool.price20(*this,s,elapsed);
 #ifdef OBS11
   if(cfg.mode==1&&db){
    diag11.maxctx=max(diag11.maxctx,ctx/db);
@@ -585,13 +624,13 @@ struct Engine {
 #endif
   
   PHASE(state);
-  if(dt>cfg.timeout-m.now){
+  if(cfg.timeout!=INT64_MAX&&elapsed>cfg.timeout-m.now){
    // The batch was already granted. It produces no sample at the hard stop.
    m.now=cfg.timeout;
    if(show)cout<<" X "<<pool.freeN<<" "<<m.now<<"\n";
    return;
   }
-  m.now+=dt;
+  m.now=time_after(m.now,elapsed);
   int write=0;
   if constexpr(Group){
    if constexpr(!Dense)front.sum+=represented;
@@ -630,7 +669,7 @@ struct Engine {
  }
 #endif
  void run(){
-  while(m.now<cfg.timeout){
+  while(cfg.timeout==INT64_MAX||m.now<cfg.timeout){
 #ifdef LINEAGE
    book.step=m.steps;
 #endif
@@ -644,7 +683,7 @@ struct Engine {
     ++m.temp_expired;restore_suffix();
    }
    drain();
-   if(m.now>=cfg.timeout)break;
+   if(cfg.timeout!=INT64_MAX&&m.now>=cfg.timeout)break;
    if(live.empty()&&wait.empty())continue;
 #ifdef CROSS_AUDIT
    // Compare the actual dispatch boundaries against R. Project deferred

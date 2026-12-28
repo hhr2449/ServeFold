@@ -1,0 +1,71 @@
+{
+  "trace": "joint.txt",
+  "clock": "position",
+  "tp": 1,
+  "gpu_hour_cost": "3.6",
+  "period_ns": 0,
+  "delay_ns": 0,
+  "method": "tiles",
+  "index_bytes": 8192,
+  "pools": {
+    "two": {
+      "instances": 2,
+      "batch": 24,
+      "budget": 768,
+      "pages": 64,
+      "affinity": 0
+    },
+    "one": {
+      "instances": 1,
+      "batch": 24,
+      "budget": 768,
+      "pages": 64,
+      "affinity": 0
+    },
+    "one-affinity": {
+      "instances": 1,
+      "batch": 24,
+      "budget": 768,
+      "pages": 64,
+      "affinity": 32
+    }
+  },
+  "queries": {
+    "separate": {
+      "ttft_ns": 6000000,
+      "e2e_ns": 12000000,
+      "criterion": "separate",
+      "budget": {
+        "max_gpus": 2,
+        "max_gpu_ns": 600000000
+      }
+    },
+    "joint": {
+      "ttft_ns": 6000000,
+      "e2e_ns": 12000000,
+      "criterion": "joint",
+      "budget": {
+        "max_gpus": 2,
+        "max_gpu_ns": 600000000
+      }
+    },
+    "at-limit": {
+      "ttft_ns": 9005050,
+      "e2e_ns": 12000000,
+      "criterion": "joint",
+      "budget": {
+        "max_gpus": 1,
+        "max_gpu_ns": 185040001
+      }
+    },
+    "short": {
+      "ttft_ns": 9005050,
+      "e2e_ns": 12000000,
+      "criterion": "joint",
+      "budget": {
+        "max_gpus": 1,
+        "max_gpu_ns": 185040000
+      }
+    }
+  }
+}

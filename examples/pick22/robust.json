@@ -1,0 +1,16 @@
+{
+  "windows": {"repeated-page":"tie.txt", "independent":"joint.txt"},
+  "clock":"position",
+  "tp":1,
+  "period_ns":0,
+  "delay_ns":0,
+  "gpu_hour_cost":"3.6",
+  "template":{"batch":24,"budget":768,"pages":64},
+  "max_replicas":4,
+  "actor_bytes":1048576,
+  "contracts":{
+    "wide":{"ttft_ns":100000000,"e2e_ns":100000000,"criterion":"joint","budget":{"max_gpus":4,"max_cost":"1"}},
+    "separate":{"ttft_ns":9005050,"e2e_ns":100000000,"criterion":"separate","budget":{"max_gpus":4,"max_gpu_ns":185040001}},
+    "short":{"ttft_ns":100000000,"e2e_ns":100000000,"criterion":"joint","budget":{"max_gpus":4,"max_gpu_ns":185040000}}
+  }
+}

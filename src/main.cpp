@@ -16,6 +16,11 @@
 #include "chunk.hpp"
 #include "adaptive.hpp"
 #include "epoch.hpp"
+#include "../baselines/physical.hpp"
+#include "private15.hpp"
+#include "threshold16.hpp"
+#include "window16.hpp"
+#include "prepare16.hpp"
 #include "tiles.hpp"
 #endif
 #ifdef RESIDENT
@@ -27,6 +32,7 @@
 #include <filesystem>
 #include <random>
 #include <ctime>
+#include <optional>
 
 using Stamp=Clock::time_point;
 double secs(Stamp t){return chrono::duration<double>(Clock::now()-t).count();}
@@ -40,13 +46,14 @@ struct Summary {
  i64 delivered=0,cancel=0,p90=-1,late=-1;
  i64 first_send=INT64_MAX,last_send=0,last_finish=0;
  i64 queue=-1,tpot_sum=0,tpot_count=0;
+ size_t rank_bytes=0;
  template<class T> void collect(const Input& a,const vector<T>& qs,bool details){
   vector<i64> waiting;
   vector<pair<i64,i64>> tpot;
   vector<i64> ttft,e2e;
   for(auto &r:qs){
+   if(r.ts>=0){first_send=min(first_send,r.ts);last_send=max(last_send,r.ts);}
    if(r.end>=0){
-    first_send=min(first_send,r.ts);last_send=max(last_send,r.ts);
     last_finish=max(last_finish,r.end);
     int d=a.rows[r.id].d;
     delivered+=d;
@@ -57,7 +64,8 @@ struct Summary {
     ttft.push_back(r.first-r.ts);e2e.push_back(r.end-r.ts);
    }else if(r.ts>=0)cancel++;
   }
-  if(ttft.empty())return;
+  rank_bytes=capacity_bytes(ttft)+capacity_bytes(e2e)+capacity_bytes(waiting)+capacity_bytes(tpot);
+  if(ttft.empty()){last_finish=-1;return;}
   auto p=[](auto& v){
    auto it=v.begin()+(v.size()*9-1)/10;
    nth_element(v.begin(),it,v.end());return *it;
@@ -73,10 +81,10 @@ struct Summary {
   }
  }
 };
-template<class T>void save(const string& file,const vector<T>& qs,i64 stop){
+template<class T>void save(const string& file,const vector<T>& qs,i64 stop,const vector<i64>* canceled,Footprint& bytes){
  ofstream out(file,ios::binary);out.exceptions(ios::failbit|ios::badbit);
  out<<"id,send,admit,first,finish,hit,preempt,computed";
- if(stop<INT64_MAX)out<<",generated,cancel_ns";
+ if(canceled||stop<INT64_MAX)out<<",generated,cancel_ns";
  out<<"\n";
  string b;b.reserve(1<<18);
  for(auto &r:qs){
@@ -85,16 +93,28 @@ template<class T>void save(const string& file,const vector<T>& qs,i64 stop){
   };
   field(r.id);field(r.ts);field(r.admit);field(r.first);field(r.end);field(r.hits);
   field(r.preempt);
-  if(stop<INT64_MAX){field(r.computed);field(r.out);field(r.ts>=0&&r.end<0?stop:-1,'\n');}
+  if(canceled){field(r.computed);field(r.out);field((*canceled)[r.id],'\n');}
+  else if(stop<INT64_MAX){field(r.computed);field(r.out);field(r.ts>=0&&r.end<0?stop:-1,'\n');}
   else field(r.computed,'\n');
   if(b.size()>=(1<<17)){out<<b;b.clear();}
  }
- out<<b;out.close();
+ out<<b;bytes.output=out.tellp();out.close();
+ bytes.output_buffer=b.capacity();
 }
 
 template<class E,class... Args> void one(const Input&a,Conf c,const string& path,double model,Args&&... args){
+ MARK(init);
  auto init=Clock::now();
- E engine(a,c,forward<Args>(args)...);
+ optional<E> state;
+ state.emplace(a,c,forward<Args>(args)...);
+ unique_ptr<RankReplay16> replay;
+ if constexpr(requires{E::windowed;}){
+  if(c.rank_replay){
+   replay=make_unique<RankReplay16>();
+   replay->start(a.count());
+  }
+  state->result.start(a.count(),c,path,replay.get());
+ }
  auto start=Clock::now();
 #ifdef _WIN32
  ULONG64 begin_cycles,end_cycles;
@@ -102,18 +122,44 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
 #else
  auto cpu=std::clock();
 #endif
- engine.run();
+ state->run();
+ if constexpr(requires{E::windowed;})if(replay){
+  while(replay->refine()){
+   replay->blocks+=state->flat.blocks;replay->input_s+=state->flat.seconds;
+   state.emplace(a,c);
+   state->result.start(a.count(),c,path,replay.get());
+   state->run();
+  }
+  state->flat.blocks+=replay->blocks;state->flat.seconds+=replay->input_s;
+ }
+ auto& engine=*state;
 #ifdef _WIN32
  QueryThreadCycleTime(GetCurrentThread(),&end_cycles);
 #else
  double thread_s=double(std::clock()-cpu)/CLOCKS_PER_SEC;
 #endif
+ MARK(rank);
  auto mid=Clock::now();
- Summary score;if(!engine.m.rejected)score.collect(a,engine.qs,path!="-");
+ Summary score;
  ostringstream grid;
- if(c.target[0])plan_grid(grid,a,engine.qs,c,score.p90);
+ size_t grid_bytes=0;
+ if constexpr(requires{E::windowed;}){
+  engine.reject_query();
+  if(!engine.m.rejected)engine.result.collect(score);
+ }else{
+  if(!engine.m.rejected)score.collect(a,engine.qs,path!="-");
+  if(c.target[0])grid_bytes=plan_grid(grid,a,engine.qs,c,score.p90);
+ }
  auto last=Clock::now();
- if(path!="-"&&!engine.m.rejected)save(path,engine.qs,c.timeout);
+ MARK(writing);
+ Footprint bytes;
+ bytes.ranks=score.rank_bytes;
+ bytes.diagnostics=grid_bytes;
+ const vector<i64>* canceled=nullptr;
+ if constexpr(requires{engine.canceled;})if(c.cancel)canceled=&engine.canceled;
+ if constexpr(!requires{E::windowed;})if(path!="-"&&!engine.m.rejected)save(path,engine.qs,c.timeout,canceled,bytes);
+ if(c.flow&&path!="-")bytes.output+=c.flow->save_tools(path);
+ MARK(outside);
  double output=secs(last);
  auto &m=engine.m;
 #ifdef _WIN32
@@ -124,7 +170,7 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
  auto &o=c.dump?cerr:cout;
  o<<fixed<<setprecision(9)<<"{\"mode\":"<<c.mode<<",\"pages\":"<<c.cap<<",\"lanes\":"<<c.lanes
   <<",\"batch\":"<<c.batch<<",\"budget\":"<<c.budget<<",\"apc\":"<<c.apc<<",\"reserve\":"<<c.reserve
-  <<",\"n\":"<<a.rows.size()<<",\"ids\":"<<a.ids<<",\"sent\":"<<m.client<<",\"steps\":"<<m.steps
+  <<",\"n\":"<<a.count()<<",\"ids\":"<<a.ids<<",\"sent\":"<<m.client<<",\"steps\":"<<m.steps
   <<",\"done\":"<<m.done<<",\"cancel\":"<<score.cancel<<",\"delivered\":"<<score.delivered
   <<",\"generated\":"<<m.generated<<",\"admissions\":"<<m.admit<<",\"hit\":"<<m.hits
   <<",\"preempt\":"<<m.evict<<",\"computed\":"<<m.computed<<",\"virtual_ns\":"<<m.now
@@ -136,6 +182,11 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
   <<",\"pure\":"<<m.pure<<",\"jumps\":"<<m.jumps<<",\"jump_steps\":"<<m.skipped
   <<",\"visits\":"<<m.visits<<",\"stops\":"<<m.stops<<",\"checks\":"<<m.checks
   <<",\"guards\":"<<m.guards<<",\"avoided\":"<<m.avoided;
+ o<<",\"page_size\":"<<P<<",\"fixed\":"<<c.fixed<<",\"atomic_prefill\":"<<c.atomic_prefill;
+ if constexpr(requires{m.direct_guards;})
+  o<<",\"direct_guards\":"<<m.direct_guards<<",\"mixed_guards\":"<<m.mixed_guards
+   <<",\"guard_jumps\":"<<m.guard_jumps<<",\"depth_guards\":"<<m.depth_guards
+   <<",\"overlap_scans\":"<<m.overlap_scans;
  if(score.queue>=0)o<<",\"p90_queue_ns\":"<<score.queue;
  if(score.tpot_count)o<<",\"p90_tpot_numerator_ns\":"<<score.tpot_sum
                        <<",\"p90_tpot_denominator\":"<<score.tpot_count;
@@ -162,10 +213,12 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
 #ifdef TAIL_LRU
  o<<",\"anonymous_tail\":true";
 #endif
- describe(o,a,engine);
+ bytes.inspect(a);
+ describe(o,bytes,engine);
+ bytes.report(o,c,sizeof(E));
+ if(c.flow)c.flow->report(o,m.now);
  DIAG11(diag11.report(o);)
  if constexpr(requires{engine.v8(o);})engine.v8(o);
- o<<",\"engine_bytes\":"<<sizeof(E);
  if constexpr(requires{m.chosen;})o<<",\"selected\":"<<(m.chosen?m.chosen:c.mode)
    <<",\"hot_rounds\":"<<m.hot_rounds<<",\"summary_rounds\":"<<m.summary_rounds
    <<",\"entered\":"<<m.entered<<",\"exited\":"<<m.exited<<",\"moved\":"<<m.moved;
@@ -206,14 +259,26 @@ template<class E,class... Args> void one(const Input&a,Conf c,const string& path
   <<",\"metrics_s\":"<<chrono::duration<double>(last-mid).count()<<",\"output_s\":"<<output
   <<",\"rss_kb\":"<<peak<<"}\n";
 }
-int main(int argc,char**argv){
+int main(int argc,char**argv)try{
 #ifdef _WIN32
  _setmode(_fileno(stdout),_O_BINARY);
 #endif
  ios::sync_with_stdio(false);
+ if(argc==3&&string_view(argv[1])=="--bounds16"){
+  vector<int> rates;
+  int g;
+  while(cin>>g){
+   if(g<1||g>65536)throw invalid_argument("grant outside 1..65536");
+   rates.push_back(g);
+  }
+  if(!cin.eof()||rates.empty())throw invalid_argument("expected integer grants on stdin");
+  bounds16(argv[2],rates);return 0;
+ }
+ if(argc==4&&string_view(argv[1])=="--inspect16"){inspect16(argv[2],stoi(argv[3]));return 0;}
+ if(argc==5&&string_view(argv[1])=="--azure16"){azure16(argv[2],argv[3],stoi(argv[4]));return 0;}
  Conf opt{};
- string layout,join,cert;
- bool scan=false,registration_set=false;
+ string layout,join,cert,cancel_file,tails,flow_file;
+ bool scan=false,registration_set=false,keep16=false,cells16=false,direct16=false,dense16=false;
  int tiles_mask=-1;
  int pos=1,runs=1;
  for(int i=1;i<argc;i++){
@@ -224,11 +289,36 @@ int main(int argc,char**argv){
    if(runs<1)throw invalid_argument(s);
   }
   else if(s.starts_with("--tiles="))tiles_mask=stoi(s.substr(8));
+  else if(s.starts_with("--flow16="))flow_file=s.substr(9);
+  else if(s.starts_with("--tails="))tails=s.substr(8);
+  else if(s.starts_with("--calendar="))opt.calendar=stoi(s.substr(11));
+  else if(s=="--wheel")opt.wheel=true;
+  else if(s=="--trim")opt.trim=true;
+  else if(s=="--no-gate")opt.gate=false;
+  else if(s=="--audit-gate")opt.audit_gate=true;
+  else if(s=="--no-compound")opt.compound=false;
+  else if(s=="--resident16")keep16=true;
+  else if(s=="--verdict")opt.verdict=true;
+  else if(s=="--rank-replay")opt.rank_replay=true;
+  else if(s=="--full-rank")opt.full_rank=true;
   else if(s=="--deadlines")opt.deadlines=true;
   else if(s=="--no-pure")opt.pure_jump=false;
   else if(s=="--no-mixed")opt.mixed_jump=false;
   else if(s.starts_with("--first-limit="))opt.first_limit=stoll(s.substr(14));
   else if(s.starts_with("--end-limit="))opt.end_limit=stoll(s.substr(12));
+  else if(s=="--direct16")direct16=true;
+  else if(s=="--dense16")dense16=true;
+  else if(s=="--envelope16")opt.envelope=true;
+  else if(s=="--cells16")cells16=true;
+  else if(s.starts_with("--fair-chunk=")){
+   policy8.fair=stoi(s.substr(13));
+   if(policy8.fair<1||policy8.fair>65536)throw invalid_argument("fair-chunk=1..65536");
+  }
+  else if(s.starts_with("--surge=")){
+   auto p=ints(s.c_str()+8);
+   if(p.size()!=3||p[0]<1||p[1]<1||p[2]<0||p[2]>65536)throw invalid_argument("surge=threshold,budget,chunk");
+   policy8.surge=p[0];policy8.surge_budget=p[1];policy8.surge_chunk=p[2]?p[2]:INT_MAX;
+  }
   else if(s=="--decode-first")policy8.df=true;
   else if(s=="--once")policy8.once=true;
   else if(s.starts_with("--qtime="))policy8.times=s.substr(8);
@@ -254,7 +344,11 @@ int main(int argc,char**argv){
   }else if(s.starts_with("--chunk=")){
    opt.chunk=stoi(s.substr(8));
    if(opt.chunk<1)throw invalid_argument(s);
-  }else if(s=="--step")opt.jump=false;
+  }else if(s=="--atomic-prefill")opt.atomic_prefill=true;
+  else if(s=="--no-direct")opt.direct=false;
+  else if(s.starts_with("--retry="))opt.retry=stoi(s.substr(8));
+  else if(s.starts_with("--cancel="))cancel_file=s.substr(9);
+  else if(s=="--step")opt.jump=false;
   else if(s=="--cross=1")opt.cross=true;
   else if(s=="--guard")opt.suppress=true;
   else if(s=="--guard=gap")opt.gap=opt.suppress=true;
@@ -271,7 +365,7 @@ int main(int argc,char**argv){
   else if(s.starts_with("--cert="))cert=s.substr(7);
   else if(s.starts_with("--width=")){
    strong_width=stoi(s.substr(8));
-   if(strong_width<2||strong_width>32768)throw invalid_argument(s);
+   if(strong_width<2||strong_width>65536)throw invalid_argument(s);
   }
 #endif
   else if(s.starts_with("--")&&s!="--pack")throw invalid_argument(s);
@@ -280,13 +374,13 @@ int main(int argc,char**argv){
  argc=pos;
 #ifdef CORE7
  bool automatic=argc>5&&string(argv[5])=="auto";
- bool changing=policy8.period||policy8.df;
+ bool changing=policy8.period||policy8.df||policy8.feedback();
  if(automatic){
   if(!registration_set)opt.registration=Conf::Depth;
   opt.suppress=opt.gap=true;
   if(!changing&&!opt.fill&&opt.chunk==INT_MAX)opt.fill=3;
   if(join.empty())join="protect";
-  strong_width=16384;
+  strong_width=32768;
  }
 #else
  bool automatic=false;
@@ -326,9 +420,14 @@ int main(int argc,char**argv){
  Conf c{1000000,0,number(6,64),number(7,8192),number(8,1),number(9,0),0,number(10,0)};
  auto lanes=ints(argv[4]);c.lanes=lanes.front();
  c.pure_jump=opt.pure_jump;c.mixed_jump=opt.mixed_jump;
- c.deadlines=opt.deadlines;
+ c.envelope=opt.envelope;
+ c.rank_replay=opt.rank_replay;
+ c.wheel=opt.wheel;c.trim=opt.trim;
+ c.calendar=opt.calendar;c.gate=opt.gate;c.audit_gate=opt.audit_gate;c.compound=opt.compound;
+ c.deadlines=opt.deadlines;c.verdict=opt.verdict;c.full_rank=opt.full_rank;
  c.first_limit=opt.first_limit;c.end_limit=opt.end_limit;
  c.chunk=opt.chunk;
+ c.atomic_prefill=opt.atomic_prefill;c.direct=opt.direct;c.retry=opt.retry;
  c.fill=opt.fill;
  c.registration=opt.registration;c.jump=opt.jump&&c.dump!=2;c.suppress=opt.suppress;c.target=opt.target;
  c.gap=opt.gap;c.cross=opt.cross;
@@ -338,7 +437,7 @@ int main(int argc,char**argv){
   throw runtime_error("invalid budget, batch, lanes or window");
  auto modes=automatic?vector<int>{changing?73:58}:ints(argv[5]),caps=ints(argv[3]);
  try{
-  for(int mode:modes)policy8.validate(c,mode,scan,argc>13);
+  for(int mode:modes)policy8.validate(c,mode,scan,argc>13&&string(argv[13])!="fixed");
  }catch(const invalid_argument& e){
   cerr<<e.what()<<'\n';
   return 2;
@@ -357,11 +456,52 @@ int main(int argc,char**argv){
  if(!slim&&c.registration!=Conf::Immediate)throw invalid_argument("delay requires compact paths");
  if(c.dump==2&&c.registration!=Conf::Immediate)throw invalid_argument("internal snapshots require immediate registration");
  if(c.dump==4&&c.registration!=Conf::Immediate)throw invalid_argument("jump snapshots require immediate registration");
- Input a=load(argv[1],c.apc,slim);
+ bool windowed=modes.size()==1&&(modes[0]==120||modes[0]==121);
+ if(c.envelope&&(!windowed||policy8.feedback()||policy8.period||c.atomic_prefill))
+  throw invalid_argument("grant envelope needs a static stream replay");
+ if((keep16||direct16||dense16||cells16||c.rank_replay||c.verdict||c.full_rank)&&!windowed)throw invalid_argument("stream option without stream engine");
+#ifdef SAMPLING
+ sampling::start();
+ MARK(reading);
+#endif
+ Input a;
+ if(!windowed||!flat16(a,argv[1],c.apc,keep16,direct16)){
+#ifdef STRONG
+  if(windowed&&!dense16&&(join=="protect"||join=="index"))a=compile_paths(argv[1],join=="protect",true);
+  else
+#endif
+  a=load(argv[1],c.apc,slim);
+ }
+ if(c.reserve<0||c.reserve>3)throw invalid_argument("admission must be 0..3");
+ if(c.reserve>=2&&(!a.size.empty()||!flow_file.empty()||!cancel_file.empty()||argc>14))
+  throw invalid_argument("align and slack require external arrivals without cancellation or priority");
+ unique_ptr<Flow16> flow;
+ if(!flow_file.empty()){
+  if((modes!=vector<int>{1}&&modes!=vector<int>{2}&&modes!=vector<int>{112})||
+     !c.apc||c.registration!=Conf::Immediate||caps.size()!=1||lanes.size()!=1||runs!=1||
+     scan||!cancel_file.empty()||argc>14||string(argv[2])=="stream"||!a.arrivals.empty())
+   throw invalid_argument("workflow requires one immediate APC template replay");
+  a.size.clear();a.roots.clear();
+  flow=make_unique<Flow16>(flow_file,a,string(argv[2])!="-");
+  c.flow=flow.get();
+  if(flow->ranked)c.suppress=false;
+ }
+ vector<pair<i64,int>> cancel;
+ if(!cancel_file.empty()){
+  if(!a.size.empty()||modes!=vector<int>{1})throw invalid_argument("cancellation requires external reference");
+  ifstream src(cancel_file);
+  int id;i64 at;
+  while(src>>id>>at){
+   if(at<a.rows.at(id).ts)throw invalid_argument("cancel before arrival");
+   cancel.emplace_back(at,id);
+  }
+  if(!src.eof()||cancel.empty())throw invalid_argument("invalid cancellation input");
+  sort(cancel.begin(),cancel.end());c.cancel=&cancel;
+ }
  if(c.registration==Conf::Depth)for(int m:modes)
    if(m!=26&&m!=29&&m!=31&&m<33)throw invalid_argument("depth requires S1, slide or endpoints");
 #ifdef STRONG
- for(int m:modes)if((m==31||m==38||m==39||m>=41)&&(!c.apc||c.registration==Conf::DAG))
+ for(int m:modes)if((m==31||m==38||m==39||(m>=41&&m<110))&&(!c.apc||c.registration==Conf::DAG))
   throw invalid_argument("endpoints require immediate or online APC");
  if(!a.merged.empty()&&slim){
   if(c.registration==Conf::DAG)throw invalid_argument("joined paths require immediate or online registration");
@@ -401,10 +541,12 @@ int main(int argc,char**argv){
   c.priority=&priority;
  }
  double model=secs(t);
+ c.source_bytes=filesystem::file_size(argv[1]);
+ if(c.profile)c.auxiliary_bytes+=filesystem::file_size(argv[13]);
+ if(c.priority)c.auxiliary_bytes+=filesystem::file_size(argv[14]);
+ if(c.flow)c.auxiliary_bytes+=filesystem::file_size(flow_file);
+ if(c.cancel)c.auxiliary_bytes+=filesystem::file_size(cancel_file);
  string prefix=argv[2];
-#ifdef SAMPLING
- sampling::start();
-#endif
  bool stream=prefix=="stream";
  int np=0,nb=0,nc=0;
  i64 ordinal=0;
@@ -418,6 +560,7 @@ int main(int argc,char**argv){
  auto more=[&](){
   if(!stream)return true;
   if(!(cin>>np>>nb>>nc>>prefix))return false;
+  if(cells16&&!(cin>>c.budget>>policy8.df))throw invalid_argument("cells16 requires budget and decode-first");
   if(index&&!(cin>>ordinal))throw invalid_argument("tiles require an ordinal");
   return true;
  };
@@ -429,10 +572,25 @@ int main(int argc,char**argv){
   }
   if(scan){c.batch=32<<(grid/2);c.budget=1024<<(grid%2);}
   if(slots<1||cap<1)throw invalid_argument("capacity or lanes");
+  if(c.batch<1||c.batch>MaxBatch||c.budget<c.batch||c.budget>65536||
+     (mode<110&&mode!=0&&mode!=1&&mode!=2&&c.batch>64)||(c.profile&&c.batch>64))
+   throw invalid_argument("invalid batch or token budget for selected engine");
+  if(c.profile&&c.budget>4096)throw invalid_argument("profile budget");
+  if(c.atomic_prefill&&(policy8.period||(mode!=1&&mode!=2&&mode!=110&&!windowed)))
+   throw invalid_argument("atomic prefill requires static reference or exact");
   c.lanes=slots;
   c.cap=cap;c.mode=mode;
+  if(!tails.empty()){
+   if(!windowed||!c.apc||a.ids||(tails!="stack"&&tails!="threshold"&&tails!="anonymous"))
+    throw invalid_argument("tails method requires a private APC stream");
+#ifdef TAIL_LRU
+   if(tails=="threshold"&&policy8.df)throw invalid_argument("threshold requires FCFS");
+#else
+   if(tails!="anonymous")throw invalid_argument("stack/threshold require TAIL");
+#endif
+  }
   if(mode==0&&(opt.suppress||opt.registration!=Conf::Immediate))throw invalid_argument("R is step-only");
-  c.jump=opt.jump&&mode!=0&&mode!=1&&c.dump!=2;
+  c.jump=opt.jump&&mode!=0&&mode!=1&&mode!=2&&c.dump!=2;
   string out=prefix=="-"?"-":prefix+(lanes.size()>1?"."+to_string(slots):"")+"."+to_string(cap)+"."+to_string(mode)+".csv";
   if(scan&&prefix!="-")out=prefix+"."+to_string(cap)+"."+to_string(c.batch)+"."+to_string(c.budget)+"."+to_string(mode)+".csv";
   if(runs>1&&out!="-")out+="."+to_string(run);
@@ -449,6 +607,37 @@ int main(int argc,char**argv){
   if(c.mode!=73)throw invalid_argument("individual pause experiment requires mode 73");
 #endif
   switch(c.mode){
+   case 120: case 121:
+   case 110: case 111: case 112:{
+    auto replay=[&]<class M>(){
+     if(windowed)one<ArrayEngine<M,MaxBatch,Window16<M>>>(a,c,out,model);
+     else one<ArrayEngine<M,MaxBatch>>(a,c,out,model);
+    };
+    if(a.ids||mode==112){
+     if(!c.apc)throw invalid_argument("shared pool requires APC");
+     replay.template operator()<FrontPool>();
+    }else{
+     int grant=max(min(c.budget,c.chunk),min(policy8.b,policy8.c));
+#ifdef TAIL_LRU
+     bool single=!policy8.period||grant<=2*P;
+#else
+     bool single=grant<=P;
+#endif
+     single|=c.chunk>=c.budget&&(!policy8.period||policy8.c>=policy8.b);
+     if(policy8.feedback())single=false;
+#ifdef TAIL_LRU
+     if(windowed&&c.apc&&tails=="threshold"&&!policy8.df)
+      one<ArrayEngine<Threshold16,MaxBatch,Window16<Threshold16>>>(a,c,out,model);
+     else if(windowed&&c.apc&&(tails=="stack"||(!single&&tails.empty())))
+      one<ArrayEngine<TailStack16,MaxBatch,Window16<TailStack16>>>(a,c,out,model);
+     else
+#endif
+     if((mode==110||windowed)&&(!c.apc||single)&&tails!="anonymous")replay.template operator()<Private15>();
+     else replay.template operator()<Anon15>();
+    }
+    break;
+   }
+   case 2: one<Physical>(a,c,out,model);break;
    case 1: one<Reference8>(a,c,out,model);break;
    case 71: case 82: case 83: case 84: case 85: case 86: case 87: case 90: case 91: case 97: case 98: case 99: case 100: one<Array8>(a,c,out,model);break;
 #ifdef SPAN8
@@ -521,4 +710,8 @@ int main(int argc,char**argv){
 #ifdef SAMPLING
  sampling::stop();
 #endif
+ return 0;
+}catch(const overflow_error& error){
+ cerr<<error.what()<<'\n';
+ return 2;
 }

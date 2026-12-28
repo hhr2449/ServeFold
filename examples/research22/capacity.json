@@ -1,0 +1,7 @@
+{
+  "kind": "holdout",
+  "manifest": "../f22/holdout.json",
+  "suite": "capacity",
+  "ttft_ns": 825622153,
+  "e2e_ns": 1558765762
+}

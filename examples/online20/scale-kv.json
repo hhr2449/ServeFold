@@ -1,0 +1,21 @@
+{
+  "kind": "cluster",
+  "model": "rtx4090",
+  "apc": "on",
+  "route": "kv",
+  "pool": {
+    "instances": 32,
+    "batch": 24,
+    "budget": 768,
+    "pages": 8192
+  },
+  "admission": "known",
+  "slo": {
+    "ttft_ms": 250,
+    "e2e_ms": 5000,
+    "min_rate": 0.95
+  },
+  "engine": "kv-index",
+  "period_ns": 10000000,
+  "delay_ns": 2000000
+}

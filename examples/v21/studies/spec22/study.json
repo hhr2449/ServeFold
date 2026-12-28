@@ -1,0 +1,33 @@
+{
+  "common": {
+    "templates": "templates.txt",
+    "jobs": "jobs.pd",
+    "rules": "rules.flow",
+    "host_pages": 4,
+    "draft_ns": 1,
+    "audit": true,
+    "execution": "step"
+  },
+  "runs": {
+    "match1": {
+      "cluster": "launch.cfg",
+      "steps": "match1.steps"
+    },
+    "match4": {
+      "cluster": "launch.cfg",
+      "steps": "match4.steps"
+    },
+    "miss1": {
+      "cluster": "cheap.cfg",
+      "steps": "miss1.steps"
+    },
+    "miss4": {
+      "cluster": "cheap.cfg",
+      "steps": "miss4.steps"
+    },
+    "short4": {
+      "cluster": "cheap.cfg",
+      "steps": "short4.steps"
+    }
+  }
+}

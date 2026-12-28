@@ -1,0 +1,22 @@
+[
+  {
+    "name": "service",
+    "ttft_ms": 250,
+    "e2e_ms": 5000,
+    "required_percent": 95
+  },
+  {
+    "name": "faster",
+    "ttft_ms": 200,
+    "e2e_ms": 4000,
+    "required_percent": 95
+  },
+  {
+    "name": "budget",
+    "ttft_ms": 250,
+    "e2e_ms": 5000,
+    "required_percent": 95,
+    "gpu_hour_cost": 1,
+    "max_cost": "1/5"
+  }
+]

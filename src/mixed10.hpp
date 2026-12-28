@@ -57,21 +57,21 @@ bool advance_mixed(E&e,int horizon){
  if(nd==n)return false;
  if(room&&n<c.batch&&!e.wait.empty())return false;
  const int tokens=c.budget-room;
- i64 table[257];
+ WideTime table[257];
  auto dt=[&](i64 t){return c.profile?table[t]:first*t+slope*t*(t-1)/2;};
  // Stop after the round crossing an arrival, even if the batch is full.
- i64 to_arrival=e.next().first-m.now;
+ i64 to_arrival=event_ns(e.next())-m.now;
  if(c.profile){
   table[0]=0;
   for(int t=0;t<h;++t){
    table[t+1]=table[t]+c.profile->mixed(tokens,db,ctx+i64(t)*db,pairs+t*quadratic);
-   if(table[t+1]>=to_arrival){
+   if(to_arrival>=0&&table[t+1]>=to_arrival){
     if(t+1<h)++m.fill_arrival;
     h=t+1;break;
    }
   }
   if(h<2)return false;
- }else if(dt(h-1)>=to_arrival){
+ }else if(to_arrival>=0&&dt(h-1)>=to_arrival){
   int a=1,b=h-1;
   while(a<b){int z=(a+b)/2;if(dt(z)>=to_arrival)b=z;else a=z+1;}
   ++m.fill_arrival;h=a;if(h<2)return false;
@@ -88,14 +88,14 @@ bool advance_mixed(E&e,int horizon){
   for(int i=0;i<n;){
    if constexpr(Seg)if(e.begins(i)){
     auto &s=e.span[i];pages10+=t/P*s.n;
-    for(int p=0;p<t%P;++p)pages10+=s.phase[(m.steps+p)&15];
+    for(int p=0;p<t%P;++p)pages10+=s.phase[(m.steps+p)&(P-1)];
     i+=s.n;continue;
    }
    int pos;
    if constexpr(Seg)pos=e.qs[live[i]].c;
    else pos=e.hot[i].c;
    int d=t*max(1,grant[i]);
-   pages10+=(d+(unsigned(pos-1)&15))/16;++i;
+   pages10+=(d+(unsigned(pos-1)&(P-1)))/P;++i;
   }
   return pages10;
  };
@@ -109,7 +109,7 @@ bool advance_mixed(E&e,int horizon){
  if(c.dump==1){
   for(int t=1;t<=h;t++){
    int left=f-need(t);
-   cout<<"S "<<m.steps+t<<" "<<m.now+dt(t-1)<<" "<<left;
+   cout<<"S "<<m.steps+t<<" "<<time_after(m.now,dt(t-1))<<" "<<left;
    for(int i=0;i<n;){
     if constexpr(Seg)if(e.begins(i)){
      int end=i+e.span[i].n;
@@ -124,10 +124,10 @@ bool advance_mixed(E&e,int horizon){
     else pos=e.hot[i].c;
     cout<<" "<<j<<","<<d<<","<<pos+t*d<<",-1";++i;
    }
-   cout<<" F "<<left<<" "<<m.now+dt(t)<<"\n";
+   cout<<" F "<<left<<" "<<time_after(m.now,dt(t))<<"\n";
   }
  }
- DIAG11(diag11.record(e,h,n,nd,tokens,cost,dt(h));)
+ DIAG11(diag11.record(e,h,n,nd,tokens,cost,time_after(0,dt(h)));)
  if(cost)e.pool.consume(cost);
  for(int i=0;i<n;){
   if constexpr(Seg)if(e.begins(i)){i+=e.span[i].n;continue;}
@@ -144,7 +144,7 @@ bool advance_mixed(E&e,int horizon){
  }
  ++m.fill_runs;m.fill_rounds+=h;m.fill_visits+=i64(h)*n;
  m.fill_wait+=e.wait.empty()?0:h;m.fill_mixed+=nd?h:0;m.group_fill+=i64(h)*covered;
- m.computed+=i64(tokens)*h;m.generated+=i64(nd)*h;m.steps+=h;m.now+=dt(h);
+ m.computed+=i64(tokens)*h;m.generated+=i64(nd)*h;m.steps+=h;m.now=time_after(m.now,dt(h));
  ++m.jumps;m.skipped+=h;m.visits+=n;
  return true;
 }

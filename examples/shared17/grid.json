@@ -1,0 +1,4 @@
+[
+  {"pages": 32, "batch": 4, "budget": 256, "chunk": 0, "policy": "fcfs"},
+  {"pages": 16, "batch": 3, "budget": 48, "chunk": 21, "policy": "decode_first"}
+]

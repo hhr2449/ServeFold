@@ -1,0 +1,4 @@
+[
+  {"instances": 2, "pages": 32, "batch": 4, "budget": 256},
+  {"instances": [{"budget": 64}, {"chunk": 16}, {"pages": 64}], "pages": 32, "batch": 4, "budget": 128}
+]

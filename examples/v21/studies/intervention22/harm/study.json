@@ -1,0 +1,20 @@
+{
+  "common": {
+    "templates": "templates.txt",
+    "cluster": "cluster.cfg",
+    "jobs": "jobs.pd",
+    "rules": "rules.flow",
+    "steps": "retire.steps",
+    "execution": "step",
+    "audit": true,
+    "draft_ns": 1,
+    "online": [
+      "builtin",
+      0,
+      4
+    ]
+  },
+  "runs": {
+    "live": {}
+  }
+}

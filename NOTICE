@@ -7,3 +7,10 @@ at revision 3b58d8483b4bbb8a523c74fe8af7b48f87058456. Source and transformation
 metadata are in examples/ouro.json. Apache License 2.0 applies to that sample.
 See examples/LICENSE-Apache-2.0.txt. This license does not cover ServeFold itself.
 examples/requests.csv contains synthetic simultaneous requests.
+The shared17, flow17, pd17 and tier17 examples are project fixtures.
+profiles/rtx4090-qwen3-8b.bin is a fitted cost table from timing measurements.
+It contains no weights, tokenizer, device libraries, inference code or prompts.
+The software uses the C++ and Python standard libraries. GCC/libstdc++ and
+Python are supplied by the user. Upstream inference engines used to collect
+measurements and optional external replay tools are separate dependencies.
+No project-wide open source license is assigned by this release candidate.

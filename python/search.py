@@ -5,22 +5,24 @@ import json
 import os
 import platform
 import resource
+import subprocess
 import time
 from collections import Counter, defaultdict
 from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from engine import CORE, MEASURES, Stream, absolute, binary, certificate, group, resolve
+from version20 import VERSION
+from engine import CORE, MEASURES, MEMORY, Stream, absolute, binary, certificate, group, resolve
 from workload import AXES, bounds, candidates, digest, inspect, pack_csv
 
 VALID = ('complete', 'reused', 'tile_reuse')
 FIELDS = ('ordinal pages batch budget chunk policy status executed reason source proof_peak proof_free '
-          'n done delivered p90_ttft_ns p90_e2e_ns p90_queue_ns p90_tpot_numerator_ns p90_tpot_denominator first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
+          'page_size admission clock atomic_prefill n done cancel delivered tokens_per_s requests_per_s p90_ttft_ns p90_e2e_ns p90_queue_ns p90_tpot_numerator_ns p90_tpot_denominator first_send_ns last_send_ns last_finish_ns finish_ns drain_ns '
           'initial_hits hit preempt redo_tokens reprocessed computed admissions generated steps '
           'reclaim requested_engine resolved_engine dispatch_reason fallback_reason mode selected apc '
           'peak_live min_free failed iterations jump_steps fill_rounds run_s kernel_cpu_s rss_kb '
-          'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 experiment_id candidates').split()
+          'simulated_requests reused_requests capacity_requests rollbacks elapsed_s input_sha256 experiment_id candidates').split()+MEMORY
 
 
 def save(path, data):
@@ -88,13 +90,14 @@ def fingerprint(a, data, cells, trace, limits):
     source = CORE.parents[1]
     files = [source/'servefold', *sorted((source/'python').glob('*.py'))]
     info = binary(a).with_suffix('.build.txt')
-    return dict(protocol=1, version='0.1.0-rc1', trace=digest(a.trace), kvt=digest(trace), input=data,
+    source_hash = digest(a.trace)
+    return dict(protocol=1, version=VERSION, trace=source_hash, kvt=source_hash if trace == a.trace.resolve() else digest(trace), input=data,
                 executable=digest(binary(a)), driver={p.name:digest(p) for p in files},
                 build=info.read_text() if info.exists() else '', python=platform.python_version(),
-                profile=digest(a.profile) if a.profile else 'synthetic-position-v11',
+                profile=digest(a.profile) if a.profile else a.clock, cancel=digest(a.cancel) if a.cancel else None,
                 metrics='ns/nearest-rank/first-send-or-last-send', candidates=cells,
                 options={k:v for k,v in vars(a).items() if k not in
-                         ('out','resume','grid','subset','trace','profile','ttft_ms','drain_s','finish_s','seconds')},
+                         ('out','resume','grid','subset','trace','profile','cancel','ttft_ms','drain_s','finish_s','seconds')},
                 limits=list(limits) if limits else None)
 
 
@@ -148,6 +151,10 @@ def reload_log(path, manifest, a, experiment_id):
                         raise ValueError(f'unsupported reuse for {i}')
             elif a.action != 'ask' or r['status'] not in ('early_reject', 'bound'):
                 raise ValueError(f'unexpected checkpoint status for {i}')
+            elif r.get('reason') == 'rejected_prefix':
+                proof = certificate(expected[i], [seen[r['source']]], a)
+                if not proof or any(r[k] != v for k,v in proof.items()):
+                    raise ValueError(f'unsupported prefix for {i}')
             if a.requests and digest(path.parent/f'requests_{i}.csv') != r['requests_sha256']:
                 raise ValueError(f'changed request dump {i}')
             seen[i] = r
@@ -162,22 +169,48 @@ def execute(a, limits):
     start, cpu0 = time.perf_counter(), cpu()
     elapsed = lambda: time.perf_counter()-start
     if not binary(a).is_file():
-        target = 'make head' if a.reclaim == 'head' else 'make'
+        target = 'make '+str(binary(a).relative_to(CORE.parents[1]))
         raise ValueError(f'run {target} in the ServeFold source directory first')
     original, grid = candidates(a)
     a.out.mkdir(parents=True, exist_ok=a.resume)
     trace = a.trace.resolve()
     extra = {}
+    data = None
+    def metadata(*args, stdin=None):
+        r = subprocess.run([binary(a), *args], input=stdin, capture_output=True, text=True)
+        if r.returncode:
+            raise ValueError(r.stderr.strip())
+        return json.loads(r.stdout)
     if trace.suffix == '.csv':
         trace = (a.out/'input.kvt').resolve()
         stage = trace.with_suffix('.tmp')
-        extra = pack_csv(a.trace, stage, int(a.apc != 'off'))
+        with a.trace.open('rb') as f:
+            azure = f.readline().strip() == b'TIMESTAMP,ContextTokens,GeneratedTokens'
+        if azure:
+            data = metadata('--azure16', a.trace, stage, str(int(a.apc != 'off')))
+        else:
+            extra = pack_csv(a.trace, stage, int(a.apc != 'off'), binary(a), a.page_size)
         if a.resume and digest(stage) != digest(trace):
             raise ValueError('different input on resume')
         stage.replace(trace)
     elif trace.suffix != '.kvt':
         raise ValueError('use .csv or .kvt')
-    data = dict(inspect(trace), **extra)
+    if data is None:
+        with trace.open('rb') as f:
+            header = f.read(20)
+        if a.engine in ('stream','adaptive') and len(header)==20 and header[8:16]==bytes(8):
+            data = metadata('--inspect16', trace, str(header[4]))
+        else:
+            data = inspect(trace, a.page_size)
+        data.update(extra)
+    if a.cancel:
+        with a.cancel.open(encoding='utf-8-sig', newline='') as f:
+            events = [(int(r['cancel_ns']), int(r['id'])) for r in csv.DictReader(f)]
+        if not events or len({j for _,j in events}) != len(events):
+            raise ValueError('expected one cancellation per specified id')
+        if any(not 0 <= t < 2**63 or not 0 <= j < data['requests'] for t,j in events):
+            raise ValueError('invalid id or cancel_ns')
+        (a.out/'cancel.txt').write_text(''.join(f'{j} {t}\n' for t,j in sorted(events)))
     if a.apc and data['apc'] != int(a.apc == 'on'):
         raise ValueError('APC contradicts the KVT1 header')
     cells = [resolve(a, data, c) for c in grid]
@@ -198,22 +231,37 @@ def execute(a, limits):
     if ask and not a.no_bound:
         grants = {grant(c) for c in cells if c['proof_domain']}
         if grants:
-            static = bounds(trace, grants)
+            if a.engine in ('adaptive','stream'):
+                floors = metadata('--bounds16', trace, stdin=' '.join(map(str,sorted(grants))))
+                static = {g:(x,y,visits,front) for g,x,y,visits,front in floors['grants']}
+            else:
+                static = bounds(trace, grants)
     prepared = elapsed()
     streams = [Stream(a, data, trace, limits) for _ in range(a.workers)]
     stats = dict(peak_rss_kib=rss('self'))
     def proof_key(c):
+        if a.grant_reuse:
+            return (None if a.policy_reuse else c['policy'],
+                    None if not data['shared_ids'] and a.admission=='grant' else c['pages'])
         key = c['budget'] if c['width_domain'] and a.policy_reuse else group(c)
         return key, c['chunk'], c['pages'] if c['width_domain'] else None
 
+    def source(r):
+        if a.grant_reuse:
+            return r['status'] in ('complete', 'early_reject')
+        return (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete'
+
     sources = defaultdict(list)
     for r in seen.values():
-        if (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete':
+        if source(r):
             sources[proof_key(r)].append(r)
     cutoff = min((rank(r) for r in seen.values() if ask and satisfies(r, limits)), default=None)
     todo = [c for c in cells if c['ordinal'] not in seen]
     if ask:
         todo.sort(key=rank)
+    elif a.grant_reuse:
+        todo.sort(key=lambda c: (c['policy'],-c['pages'],-c['batch'],-c['budget'],
+                                 -(c['chunk'] or 2**31-1), c['ordinal']))
     else:
         todo.sort(key=lambda c: (group(c), c['chunk'], c['pages'], -c['batch'], c['ordinal']))
     # Assign each stream one contiguous slice to amortize native startup.
@@ -230,7 +278,7 @@ def execute(a, limits):
                 r['requests_sha256'] = digest(a.out/f"requests_{r['ordinal']}.csv")
             log.write(json.dumps(dict(r, row_sha256=row_digest(r)), separators=(',', ':'))+'\n')
             seen[r['ordinal']] = r
-            if (r['proof_domain'] or r['width_domain']) and r['status'] == 'complete':
+            if source(r):
                 sources[proof_key(r)].append(r)
             if ask and satisfies(r, limits) and (cutoff is None or rank(r) < cutoff):
                 cutoff = rank(r)
@@ -238,11 +286,17 @@ def execute(a, limits):
 
         def plan(c):
             if static and c['proof_domain']:
-                x,y = static[grant(c)]
+                x,y,*visits = static[grant(c)]
+                if visits:
+                    b,q = c['batch'],c['budget']
+                    rounds = max((floors['tokens']+q-1)//q, (visits[0]+b-1)//b)
+                    prefix = max((floors['pre_tokens']+q-1)//q,(visits[1]+b-1)//b)
+                    x = max(x, floors['pre_work']+5000000*prefix-floors['span'])
+                    y = max(y, floors['cut'], floors['first']+floors['total']+5000000*rounds)
                 if x > limits[0] or y > absolute(data, limits):
                     return dict(c, status='bound', executed=False, reason='private_clock',
                                 ttft_bound=x, absolute_end_bound=y)
-            if a.policy_reuse or not (a.no_batch_reuse and a.no_capacity_reuse):
+            if a.grant_reuse or a.policy_reuse or not (a.no_batch_reuse and a.no_capacity_reuse):
                 return certificate(c, sources[proof_key(c)], a)
 
         def collect(cell, fn, *args):
@@ -313,6 +367,9 @@ def execute(a, limits):
         decision = choose(rows, limits, len(cells))
         save(a.out/'decision.json', decision)
         stats.update(decision)
+    elif a.action == 'judge':
+        stats['pass'] = rows[0]['status']=='pass'
+        stats['limits_ns'] = list(limits)
     elif a.action == 'run':
         stats['result'] = {k:rows[0][k] for k in FIELDS if k in rows[0]}
     save(a.out/'run.json', stats)

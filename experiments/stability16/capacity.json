@@ -1,0 +1,10 @@
+{
+  "period": 17321378,
+  "arrivals": [[17321378, 50, 2]],
+  "burst": [[50, 2], [50, 2]],
+  "pages": 5,
+  "batch": 2,
+  "budget": 32,
+  "fair": 32,
+  "clock": "position"
+}

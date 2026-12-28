@@ -1,0 +1,20 @@
+{
+  "seed": 20,
+  "events": true,
+  "common": {
+    "pool": {"instances": 4, "batch": 24, "budget": 768, "pages": 32768},
+    "model": "position",
+    "admission": "grant",
+    "period_ns": 10000000,
+    "delay_ns": 2000000,
+    "apc": "on",
+    "slo": {"ttft_ms": 250, "e2e_ms": 5000, "min_rate": 0.95}
+  },
+  "cases": [
+    {"name": "round-robin", "route": "rr"},
+    {"name": "least", "route": "least"},
+    {"name": "affinity", "route": "kv"},
+    {"name": "capped", "policy": "capped.py", "parameters": {"slack": 1}}
+  ],
+  "intervention": {"case": "affinity", "first_visible": true}
+}

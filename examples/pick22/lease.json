@@ -1,0 +1,23 @@
+{
+  "trace": "arrivals.txt",
+  "clock": "position",
+  "tp": 1,
+  "gpu_hour_cost": "3.6",
+  "period_ns": 0,
+  "delay_ns": 0,
+  "ttft_ns": 15000000,
+  "e2e_ns": 130000000,
+  "method": "stop",
+  "pools": {
+    "one": {"instances": 1, "batch": 24, "budget": 768, "pages": 32768, "affinity": 0},
+    "two": {"instances": 2, "batch": 24, "budget": 768, "pages": 32768, "affinity": 0},
+    "two-affinity": {"instances": 2, "batch": 24, "budget": 768, "pages": 32768, "affinity": 2},
+    "four": {"instances": 4, "batch": 24, "budget": 768, "pages": 32768, "affinity": 0}
+  },
+  "budgets": {
+    "one-card": {"max_gpus": 1, "max_gpu_ns": 500000000},
+    "short-one-ns": {"max_gpus": 2, "max_gpu_ns": 214408477},
+    "equal": {"max_gpus": 2, "max_cost": "0.000214408478"},
+    "wide": {"max_gpus": 4, "max_gpu_ns": 500000000}
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "kind": "transfer",
+  "format": "csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 6
+    },
+    {
+      "start": 6,
+      "limit": 6
+    }
+  ],
+  "replicas": [
+    1,
+    2
+  ],
+  "common": {
+    "model": "stages",
+    "pool": {
+      "batch": 2,
+      "budget": 64,
+      "pages": 32
+    },
+    "admission": "known",
+    "apc": "on",
+    "gpu_hour_cost": "3/2"
+  },
+  "cases": [
+    {
+      "name": "least",
+      "route": "least"
+    },
+    {
+      "name": "kv",
+      "route": "kv"
+    }
+  ],
+  "slo": {
+    "ttft_ms": 10,
+    "e2e_ms": 20,
+    "required_percent": 80
+  },
+  "intervention": {
+    "window": "w1",
+    "replicas": 2,
+    "case": "least",
+    "id": 0,
+    "external_id": "beta-00",
+    "source_row": 6,
+    "instance": 1
+  },
+  "reviews": [
+    {
+      "name": "tight",
+      "ttft_ms": 5,
+      "e2e_ms": 10,
+      "required_percent": 80
+    },
+    {
+      "name": "relaxed",
+      "ttft_ms": 20,
+      "e2e_ms": 30,
+      "required_percent": 80
+    }
+  ]
+}

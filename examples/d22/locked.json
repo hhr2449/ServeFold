@@ -1,0 +1,300 @@
+{
+  "schema": "cluster22/1",
+  "source": "synthetic/g05-cut06",
+  "inputs": {
+    "fork.json": "ec0697e6bab62461b9d7235d818832decc30890c18b92c3d088a2612775170a5",
+    "locked.csv": "4dcb36878ed8ccc86a53be6c66ebc5920ce6d12a71e03f5a4f06c372b642401c"
+  },
+  "trace_pages": true,
+  "fork_at": 2,
+  "page_bytes": 1048576,
+  "budget_nano": 196,
+  "links": {
+    "nic": [
+      10,
+      20
+    ]
+  },
+  "routes": {
+    "p0>d0": [
+      "nic"
+    ],
+    "p1>d0": [
+      "nic"
+    ]
+  },
+  "cards": {
+    "p0": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 16384,
+      "rate": 1
+    },
+    "p1": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 16384,
+      "rate": 1
+    },
+    "d0": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 16384,
+      "rate": 1
+    },
+    "d1": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 16384,
+      "rate": 1
+    }
+  },
+  "prices": {
+    "M": {
+      "X": {
+        "p0": {
+          "single_ns": {
+            "1": 1,
+            "3": 6
+          }
+        },
+        "decode": [
+          18,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "id": 0,
+      "attempt": 0,
+      "dispatch_id": 0,
+      "arrival_ns": 0,
+      "deadline_ns": 49,
+      "model": "M",
+      "replica": "A",
+      "prompt": 3,
+      "pages": 1,
+      "steps": 0
+    },
+    {
+      "id": 1,
+      "attempt": 0,
+      "dispatch_id": 1,
+      "arrival_ns": 0,
+      "deadline_ns": 49,
+      "model": "M",
+      "replica": "B",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 2,
+      "attempt": 0,
+      "dispatch_id": 2,
+      "arrival_ns": 2,
+      "deadline_ns": 6,
+      "model": "M",
+      "replica": "C",
+      "prompt": 3,
+      "pages": 1,
+      "steps": 0
+    },
+    {
+      "id": 3,
+      "attempt": 0,
+      "dispatch_id": 3,
+      "arrival_ns": 2,
+      "deadline_ns": 49,
+      "model": "M",
+      "replica": "R",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 0
+    },
+    {
+      "id": 4,
+      "attempt": 0,
+      "dispatch_id": 4,
+      "arrival_ns": 2,
+      "deadline_ns": 2,
+      "model": "M",
+      "replica": "X",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 0
+    },
+    {
+      "id": 5,
+      "attempt": 0,
+      "dispatch_id": 5,
+      "arrival_ns": 3,
+      "deadline_ns": 49,
+      "model": "M",
+      "replica": "Y",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 0
+    }
+  ],
+  "layouts": [
+    {
+      "name": "base",
+      "case": "locked",
+      "placement": {
+        "A": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "C": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "R": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "X": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "Y": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        }
+      },
+      "service": "fifo"
+    },
+    {
+      "name": "p1",
+      "case": "locked",
+      "placement": {
+        "A": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "C": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "R": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "X": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "Y": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        }
+      },
+      "service": "fifo"
+    },
+    {
+      "name": "p0",
+      "case": "locked",
+      "placement": {
+        "A": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "B": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "C": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        },
+        "R": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "X": {
+          "model": "M",
+          "pipeline": [
+            "p1"
+          ],
+          "decode": "d0"
+        },
+        "Y": {
+          "model": "M",
+          "pipeline": [
+            "p0"
+          ],
+          "decode": "d0"
+        }
+      },
+      "service": "fifo"
+    }
+  ]
+}

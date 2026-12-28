@@ -16,7 +16,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
  using Base::target; using Base::drain; using Base::complete; using Base::next;
 
  explicit ChunkEngine(const Input&a,Conf c):Base(a,c){
-  static_assert(limit==Histogram&&P==16);
+  static_assert(limit==Histogram);
   if(c.batch>64||!c.apc||c.reserve||c.fill||c.cross||c.fixed||
      c.chunk<=0||c.timeout!=INT64_MAX||c.cutoff!=INT64_MAX||
      (c.registration!=Conf::Immediate&&c.registration!=Conf::Depth))
@@ -145,7 +145,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   return cancel;
  }
  void pay(int i,vector<int>&ids,bool&pure){
-  int left=span[i].phase[m.steps&15];
+  int left=span[i].phase[m.steps&(P-1)];
   CHUNK_COUNT(paid+=left);
   while(!kv9::fits(pool.freeN,kv9::demand(left))){
    int used=pool.freeN;
@@ -393,11 +393,12 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   m.group_step+=grouped;m.generated+=grouped;
   bool show=cfg.dump==1||cfg.dump==2||(cfg.dump==3&&(!pure||finishing));
   if(show){
+   m.victim_bytes=max(m.victim_bytes,ids.capacity()*sizeof(int));
    cout<<"S "<<m.steps<<" "<<m.now<<" "<<pool.freeN;
    for(int j:ids)cout<<" -"<<j;
    display(0,s);
   }
-  m.now+=cfg.profile?cfg.profile->mixed(cfg.budget-room,bill.db,bill.ctx,bill.pairs):bill.dt;
+  m.now=time_after(m.now,cfg.profile?cfg.profile->mixed(cfg.budget-room,bill.db,bill.ctx,bill.pairs):bill.dt);
   CLOCK9(auto st9=cut9?0:meter9.enter(10);)
   // Demand, pause and clock are already committed. With neither a new
   // scalar token nor a due member there are no completion callbacks.
@@ -432,7 +433,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
     auto &v=span[i];
     bound(int(v.first_due-m.steps-1),m.stop_finish);
     if(k<2){++*stop;return false;}
-    for(int p=0;p<P;p++)count[p]+=v.phase[(m.steps+p)&15];
+    for(int p=0;p<P;p++)count[p]+=v.phase[(m.steps+p)&(P-1)];
     ctx+=v.sum(m.steps);grouped+=v.n;i+=v.n;
    }else{
     int j=live[i++];auto &r=qs[j];auto &a=in.rows[j];
@@ -444,13 +445,14 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
     ++count[pub%P];ctx+=r.c;
    }
   }
-  auto cost=[&](i64 h)->i64{
+  auto cost=[&](i64 h)->WideTime{
    if(cfg.profile)return cfg.profile->pure(b,ctx/b,h);
    return h*(5000000+40001LL*b+ctx)+b*h*(h-1)/2;
   };
-  if(!full&&wait.empty()){
-   i64 diff=next().first-m.now;
-   if(cost(k)>diff){
+  if(i64 end=next_read_ns(*this,!full&&wait.empty());end>=0){
+   i64 diff=end-m.now;
+   // The cumulative cost may reach an arrival and then stay flat.
+   if(cost(k)>=diff){
     int l=1,u=k;
     while(l<u){int mid=(l+u)/2;if(cost(mid)>=diff)u=mid;else l=mid+1;}
     bound(l,m.stop_arrival);
@@ -464,8 +466,8 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
   auto need=[&](int t){return t/P*b+accumulate(count,count+t%P,0);};
   if(cfg.dump==1)for(int t=1;t<=k;t++){
    int left=pool.freeN-need(t);
-   cout<<"S "<<m.steps+t<<" "<<m.now+cost(t-1)<<" "<<left;
-   display(t);cout<<" F "<<left<<" "<<m.now+cost(t)<<"\n";
+   cout<<"S "<<m.steps+t<<" "<<time_after(m.now,cost(t-1))<<" "<<left;
+   display(t);cout<<" F "<<left<<" "<<time_after(m.now,cost(t))<<"\n";
   }
 #ifdef REQUEST_OFFSETS
   if(asleep)resume(asleep);
@@ -476,7 +478,7 @@ struct ChunkEngine : Engine<Memory,limit,guard> {
    auto &v=qs[live[i++]];v.c+=k;v.out+=k;v.computed+=k;
   }
   m.group_jump+=grouped;m.generated+=i64(k)*b;m.computed+=k*b;
-  m.now+=cost(k);m.pure+=k;m.steps+=k;++m.jumps;m.skipped+=k;m.visits+=b;
+  m.now=time_after(m.now,cost(k));m.pure+=k;m.steps+=k;++m.jumps;m.skipped+=k;m.visits+=b;
   if(blocked)m.avoided+=k;
   return true;
  }

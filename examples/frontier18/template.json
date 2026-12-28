@@ -1,0 +1,6 @@
+{
+  "instances": 1,
+  "batch": 2,
+  "budget": 64,
+  "pages": 16
+}

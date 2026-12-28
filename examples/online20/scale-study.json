@@ -1,0 +1,17 @@
+{
+  "trace": "scale.csv",
+  "common": {
+    "pool": {"instances": 3, "batch": 4, "budget": 64, "pages": 32},
+    "lifecycle": "scale.txt",
+    "apc": "on",
+    "model": "stages",
+    "admission": "known",
+    "slo": {"ttft_ms": 10, "e2e_ms": 20, "min_rate": 0.8}
+  },
+  "cases": [
+    {"name": "affinity", "route": "kv"},
+    {"name": "least", "route": "least"}
+  ],
+  "events": true,
+  "intervention": {"case": "affinity", "id": 1, "instance": 1}
+}

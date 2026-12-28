@@ -1,0 +1,12 @@
+{
+  "kind": "cluster",
+  "trace": "../shared17/requests.csv",
+  "model": "rtx4090",
+  "pool": "../shared17/pool.json",
+  "engine": "kv-auto",
+  "route": "kv",
+  "routes": true,
+  "period_ns": 10000000,
+  "delay_ns": 2000000,
+  "slo": {"ttft_ms": 50, "tpot_ms": 25, "e2e_ms": 100, "min_rate": 0.95}
+}

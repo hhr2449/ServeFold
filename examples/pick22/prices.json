@@ -1,0 +1,10 @@
+{
+  "trace": "tie.txt",
+  "clock": "position",
+  "period_ns": 0,
+  "delay_ns": 0,
+  "tp": 1,
+  "gpu_hour_cost": "3.6",
+  "template": {"batch": 24, "budget": 768, "pages": 64},
+  "method": "steps"
+}

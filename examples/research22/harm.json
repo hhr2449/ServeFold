@@ -1,0 +1,10 @@
+{
+  "kind": "paired",
+  "study": "../v21/studies/intervention22/harm/study.json",
+  "impact": {
+    "cell": "live",
+    "id": 0,
+    "attempt": 0,
+    "worker": 1
+  }
+}

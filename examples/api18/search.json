@@ -1,0 +1,15 @@
+{
+  "kind": "cluster",
+  "trace": "../shared17/requests.csv",
+  "pool": {"pages": 32, "batch": 4, "budget": 256},
+  "model": "rtx4090",
+  "gpu_hour_cost": 1.25,
+  "objective": "gpus",
+  "max_gpus": 4,
+  "slo": {"ttft_ms": 25, "tpot_ms": 25, "min_rate": 0.875, "p99_e2e_ms": 90},
+  "cases": [
+    {"route": "least", "engine": "scan"},
+    {"route": "kv", "engine": "kv-auto", "period_ns": 10000000}
+  ],
+  "grid": {"pool.instances": [1, 2, 4], "pool.pages": [12, 32]}
+}

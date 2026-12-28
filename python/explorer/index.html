@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ServeFold · Explorer</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/explorer.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#68e1cc" d="M2 8 16 1l14 7-14 7zM2 17l14 7 14-7v7l-14 7-14-7z"/><path fill="#91aaff" d="m2 10 14 7 14-7v5l-14 7-14-7z"/></svg>ServeFold <span>Explorer</span></div>
+  <nav><button data-view="pairs" class="active">Comparison</button><button data-view="events">Events</button><button data-view="model">Model &amp; resources</button></nav>
+  <div class="local"><i></i>Local</div>
+</header>
+<main>
+  <div id="error" role="alert" hidden></div>
+  <section class="title">
+    <div><div class="eyebrow">RUN COMPARISON</div><h1 id="label">Loading evidence…</h1></div>
+    <div class="tools">
+      <select aria-label="Comparison" id="run"></select>
+      <a id="csv" class="button" href="/impact.csv" download>↓ Impact CSV</a>
+      <a id="bundle" class="button primary" href="/bundle.zip" download hidden>↓ Replay ZIP</a>
+    </div>
+  </section>
+  <p class="meta" id="scope"></p>
+  <section id="pairs">
+    <div class="metrics" id="metrics"></div>
+    <section class="strip" id="factor"></section>
+    <details id="phases" hidden></details>
+    <details id="prefix-outcomes" hidden></details>
+    <div class="workspace">
+      <article class="browser">
+        <div class="cap"><h2>Request impact</h2><span id="range"></span></div>
+        <div class="tools filters">
+          <select id="filter" aria-label="SLO outcome"></select>
+          <input id="find" type="search" inputmode="numeric" title="Search by request ID" placeholder="Request ID" aria-label="Request ID">
+        </div>
+        <div class="scroll">
+          <table class="pick"><thead><tr><th>ID</th><th>Workers</th><th>Δ TTFT</th><th>Δ E2E</th><th>Outcome</th></tr></thead>
+          <tbody id="rows"></tbody></table>
+        </div>
+        <div class="page"><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div>
+      </article>
+      <article id="detail" aria-live="polite"><h2>Select a request</h2></article>
+    </div>
+  </section>
+  <section id="events" hidden>
+    <article><div class="cap"><h2>Event ledger</h2><span>Simulation clock · ns</span></div>
+      <div id="event-compare" hidden></div>
+      <form id="event-form" class="tools filters">
+        <select id="side" aria-label="Event stream"><option value="0">Before</option><option value="1">After</option></select>
+        <input type="text" id="kind" placeholder="Kind, e.g. dispatch" aria-label="Event kind">
+        <input type="number" id="event-id" min="0" placeholder="Request ID" aria-label="Request filter">
+        <input type="number" id="event-attempt" min="0" placeholder="Attempt" aria-label="Request attempt">
+        <input type="number" id="from" min="0" placeholder="Start time (ns)" aria-label="Start time in nanoseconds">
+        <button class="primary">Apply</button>
+      </form>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Source · event</th><th>Kind</th><th>ID / attempt</th><th>Resource</th><th>Quantity</th><th>Cause</th><th>State</th></tr></thead><tbody id="ledger"></tbody></table></div>
+      <div class="page"><button id="earlier">← Previous</button><span id="event-page"></span><button id="later">Next →</button></div>
+    </article>
+  </section>
+  <section id="model" hidden><article id="resources"></article><article id="device"></article></section>
+  <footer>Δ = after − before · Latencies use nearest rank · Blank measurements appear as —</footer>
+</main>
+</body></html>

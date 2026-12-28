@@ -1,0 +1,10 @@
+[
+  {"tenant":"tools", "input_length":33, "output_length":5, "prefix":[1,2], "slo_ns":55000000},
+  {"tenant":"chat", "input_length":65, "output_length":30, "prefix":[1,2], "priority":3, "age_ns":30000000, "boost":4, "release_ns":5000000},
+  {"tenant":"tools", "input_length":49, "output_length":8, "prefix":[1,2,3], "after":[{"id":0,"delay_ns":4000000}], "failed":true, "stop_after":2},
+  {"tenant":"tools", "input_length":49, "output_length":4, "prefix":[1,2,3], "after":[{"id":2,"when":"fail","delay_ns":9000000}]},
+  {"tenant":"tools", "input_length":33, "output_length":4, "prefix":[1,2], "after":[{"id":0,"when":"late"}]},
+  {"tenant":"tools", "input_length":97, "output_length":3, "prefix":[1,2,4], "after":[{"id":0,"when":"on_time"}]},
+  {"tenant":"tools", "input_length":65, "output_length":2, "prefix":[1,2], "join":"any", "after":[{"id":4},{"id":5}]},
+  {"tenant":"tools", "input_length":81, "output_length":5, "prefix":[1,2], "after":[{"id":3},{"id":6}]}
+]

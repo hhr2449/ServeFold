@@ -5,7 +5,7 @@
 #include <csignal>
 #include <sys/time.h>
 namespace sampling {
-enum Phase {outside,scheduler,client,cache,forecast,state,probe,adopt,advance,release,jump,phase_count};
+enum Phase {outside,scheduler,client,cache,forecast,state,probe,adopt,advance,release,jump,pressure,retry,restore,reading,calendar,rank,writing,init,phase_count};
 enum Detail {rest,allocate,publish,queue,maximum,exception,detail_count};
 inline volatile sig_atomic_t phase=outside,detail=rest;
 inline volatile sig_atomic_t count[phase_count],specific[detail_count];
@@ -25,13 +25,18 @@ inline void start(){
 }
 inline void stop(){
  itimerval t{};setitimer(ITIMER_PROF,&t,nullptr);
- const char* labels[]={"outside","scheduler","client","cache","forecast","state","probe","adopt","advance","release","jump"};
+ const char* labels[]={"outside","scheduler","client","cache","forecast","state","probe","adopt","advance","release","jump","pressure","retry","restore","reading","calendar","rank","writing","init"};
  cerr<<"{";
  for(int j=0;j<phase_count;j++)cerr<<(j?",":"")<<"\""<<labels[j]<<"\":"<<count[j];
  const char* kinds[]={"rest","allocate","publish","queue","maximum","exception"};
  for(int j=0;j<detail_count;j++)cerr<<",\""<<kinds[j]<<"\":"<<specific[j];
  cerr<<"}\n";
 }
+struct ScopedPhase{
+ sig_atomic_t prev;
+ explicit ScopedPhase(Phase p):prev(phase){phase=p;}
+ ~ScopedPhase(){phase=prev;}
+};
 struct Region{
  sig_atomic_t prev;
  explicit Region(Detail d):prev(detail){detail=d;}
@@ -40,7 +45,9 @@ struct Region{
 }
 #define PART(x) sampling::Region measured(sampling::x)
 #define MARK(x) (sampling::phase=sampling::x)
+#define SAMPLE_SCOPE(x) sampling::ScopedPhase scoped_phase(sampling::x)
 #else
 #define PART(x) ((void)0)
 #define MARK(x) ((void)0)
+#define SAMPLE_SCOPE(x) ((void)0)
 #endif

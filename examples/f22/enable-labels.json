@@ -1,0 +1,389 @@
+{
+  "source": "c305130d62bf6a936714dfd59ca8fb3a1b26ed2e70753dec761358bbd7be4cd7",
+  "cases": {
+    "table": {
+      "group": "natural",
+      "outputs": [
+        {
+          "n": 24,
+          "first": null,
+          "common_tail": 24,
+          "equal": true
+        },
+        {
+          "n": 24,
+          "first": null,
+          "common_tail": 24,
+          "equal": true
+        },
+        {
+          "n": 24,
+          "first": null,
+          "common_tail": 24,
+          "equal": true
+        },
+        {
+          "n": 24,
+          "first": null,
+          "common_tail": 24,
+          "equal": true
+        }
+      ],
+      "arms": {
+        "0": {
+          "mean_ns": 562403803,
+          "ttft": [
+            22606946,
+            23242199,
+            27575642,
+            26375642
+          ],
+          "e2e": [
+            557828315,
+            560283242,
+            566351828,
+            565151828
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 30,
+          "victims": 0,
+          "paid": 232,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 96
+        },
+        "3": {
+          "mean_ns": 288944422,
+          "ttft": [
+            22668496,
+            24147111,
+            44203086,
+            43003086
+          ],
+          "e2e": [
+            241704087,
+            242312531,
+            369274601,
+            302486468
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 23,
+          "victims": 0,
+          "paid": 280,
+          "draft": 93,
+          "accepted": 49,
+          "rejected": 44,
+          "trimmed": 4,
+          "sent": 96
+        }
+      }
+    },
+    "cycle-7-12-5": {
+      "group": "pressure",
+      "outputs": [
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        }
+      ],
+      "arms": {
+        "0": {
+          "mean_ns": 120957814,
+          "ttft": [
+            24041969,
+            24041969,
+            24041969,
+            24041969,
+            24041969,
+            24041969,
+            24041969
+          ],
+          "e2e": [
+            120957814,
+            120957814,
+            120957814,
+            120957814,
+            120957814,
+            120957814,
+            120957814
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 5,
+          "victims": 0,
+          "paid": 112,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 35
+        },
+        "3": {
+          "mean_ns": 46991195,
+          "ttft": [
+            24145319,
+            24145319,
+            24145319,
+            24145319,
+            24145319,
+            24145319,
+            24145319
+          ],
+          "e2e": [
+            46991195,
+            46991195,
+            46991195,
+            46991195,
+            46991195,
+            46991195,
+            46991195
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 2,
+          "victims": 0,
+          "paid": 112,
+          "draft": 21,
+          "accepted": 21,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 35
+        }
+      }
+    },
+    "trap-7-12-5": {
+      "group": "pressure",
+      "outputs": [
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        },
+        {
+          "n": 5,
+          "first": null,
+          "common_tail": 5,
+          "equal": true
+        }
+      ],
+      "arms": {
+        "0": {
+          "mean_ns": 118795830,
+          "ttft": [
+            24091889,
+            24091889,
+            24091889,
+            24091889,
+            24091889,
+            24091889,
+            24091889
+          ],
+          "e2e": [
+            118795830,
+            118795830,
+            118795830,
+            118795830,
+            118795830,
+            118795830,
+            118795830
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 5,
+          "victims": 0,
+          "paid": 112,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 35
+        },
+        "3": {
+          "mean_ns": 151063471,
+          "ttft": [
+            24040638,
+            24040638,
+            24040638,
+            24040638,
+            24040638,
+            24040638,
+            24040638
+          ],
+          "e2e": [
+            113184208,
+            113184208,
+            113184208,
+            157020466,
+            179737502,
+            179737502,
+            201396206
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 9,
+          "victims": 6,
+          "paid": 258,
+          "draft": 66,
+          "accepted": 0,
+          "rejected": 66,
+          "trimmed": 0,
+          "sent": 35
+        }
+      }
+    },
+    "split-0": {
+      "group": "split",
+      "outputs": [
+        {
+          "n": 16,
+          "first": null,
+          "common_tail": 16,
+          "equal": true
+        },
+        {
+          "n": 16,
+          "first": null,
+          "common_tail": 16,
+          "equal": true
+        },
+        {
+          "n": 16,
+          "first": null,
+          "common_tail": 16,
+          "equal": true
+        },
+        {
+          "n": 16,
+          "first": null,
+          "common_tail": 16,
+          "equal": true
+        }
+      ],
+      "arms": {
+        "0": {
+          "mean_ns": 382874352,
+          "ttft": [
+            29031238,
+            29031238,
+            29031238,
+            29031238
+          ],
+          "e2e": [
+            382874352,
+            382874352,
+            382874352,
+            382874352
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 16,
+          "victims": 0,
+          "paid": 256,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 64
+        },
+        "3": {
+          "mean_ns": 128558677,
+          "ttft": [
+            28695888,
+            28695888,
+            28695888,
+            28695888
+          ],
+          "e2e": [
+            117521997,
+            117521997,
+            117521997,
+            161668716
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 7,
+          "victims": 1,
+          "paid": 306,
+          "draft": 48,
+          "accepted": 48,
+          "rejected": 0,
+          "trimmed": 5,
+          "sent": 64
+        }
+      }
+    }
+  }
+}

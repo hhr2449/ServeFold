@@ -1,0 +1,73 @@
+{
+  "kind": "transfer",
+  "format": "qwen-b",
+  "windows": [
+    {
+      "start": 8640,
+      "limit": 4096
+    },
+    {
+      "start": 43200,
+      "limit": 4096
+    },
+    {
+      "start": 86400,
+      "limit": 4096
+    },
+    {
+      "start": 129600,
+      "limit": 4096
+    }
+  ],
+  "replicas": [
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "model": "position",
+    "pool": {
+      "pages": 32768,
+      "batch": 24,
+      "budget": 768
+    },
+    "admission": "grant",
+    "apc": "on",
+    "period_ns": 10000000,
+    "delay_ns": 2000000,
+    "gpu_hour_cost": 1
+  },
+  "cases": [
+    {
+      "name": "least",
+      "route": "least"
+    },
+    {
+      "name": "kv",
+      "route": "kv"
+    },
+    {
+      "name": "capped",
+      "policy": "../online20/capped.py",
+      "parameters": {
+        "slack": 1
+      }
+    },
+    {
+      "name": "credit",
+      "policy": "../../experiments/application22/credit.py"
+    }
+  ],
+  "slo": {
+    "ttft_ms": 250,
+    "e2e_ms": 5000,
+    "required_percent": 95
+  },
+  "intervention": {
+    "scope": "each_window",
+    "replicas": 4,
+    "case": "kv",
+    "first_visible": true
+  },
+  "seed": 22
+}

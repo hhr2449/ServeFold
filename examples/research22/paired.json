@@ -1,0 +1,10 @@
+{
+  "kind": "paired",
+  "study": "../v21/studies/device/policies.json",
+  "impact": {
+    "cell": "delayed",
+    "id": 1,
+    "attempt": 0,
+    "worker": 1
+  }
+}

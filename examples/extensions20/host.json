@@ -1,0 +1,13 @@
+{
+  "kind": "host",
+  "trace": "host.csv",
+  "host_pages": 2,
+  "page_bytes": 4096,
+  "link": "shared",
+  "pool": {
+    "prefill": [{"pages": 2, "batch": 1, "budget": 16, "chunk": 16, "launch_ns": 0, "token_ns": 0}],
+    "decode": [{"pages": 5, "batch": 2, "launch_ns": 0, "token_ns": 0}],
+    "setup_ns": 0, "page_ns": 200, "channels": 1, "release": "command",
+    "route": "least", "reuse": true
+  }
+}

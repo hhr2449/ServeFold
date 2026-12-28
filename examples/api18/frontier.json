@@ -1,0 +1,31 @@
+{
+  "kind": "cluster",
+  "trace": "../live18/requests.csv",
+  "pool": {
+    "instances": 1,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16
+  },
+  "route": "kv",
+  "engine": "kv-frontier",
+  "model": "position",
+  "gpu_hour_cost": 1.2,
+  "slo": {
+    "p90_e2e_ms": 100
+  },
+  "grid": {
+    "pool.instances": [
+      8,
+      4,
+      2,
+      1
+    ],
+    "pool.affinity": [
+      0,
+      1,
+      2,
+      8
+    ]
+  }
+}

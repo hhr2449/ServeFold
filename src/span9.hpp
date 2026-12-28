@@ -17,10 +17,10 @@ template<class i64,int P> struct Span{
   void add(int c,i64 due,i64 t){
    if(!n)first_due=due;
    else first_due=std::min(first_due,due);
-   ++n;++phase[(t-c)&15];bias+=c-t;
+   ++n;++phase[(t-c)&(P-1)];bias+=c-t;
   }
   void remove(int c,i64 t){
-   --n;--phase[(t-c)&15];bias-=c-t;
+   --n;--phase[(t-c)&(P-1)];bias-=c-t;
   }
   void merge(const Span&v){
    n+=v.n;first_due=std::min(first_due,v.first_due);bias+=v.bias;

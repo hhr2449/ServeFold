@@ -1,0 +1,92 @@
+{
+  "common": {
+    "templates": "templates.txt",
+    "jobs": "jobs.pd",
+    "rules": "rules.flow",
+    "steps": "hidden3.steps",
+    "cluster": "eight.cfg",
+    "windows": "shift.windows",
+    "host_pages": 4,
+    "topology": "paths:network.paths",
+    "memory": "rank.memory",
+    "clock": "tensor:tensor.cfg",
+    "draft_ns": 1,
+    "audit": true,
+    "share_links": true,
+    "wire_routes": "shared.routes",
+    "pd_pages": "long",
+    "online": [
+      "so21:../../../../bin/assigned.dll",
+      0,
+      0
+    ],
+    "cache": [
+      "watch:1",
+      1,
+      0,
+      0,
+      "copy"
+    ],
+    "target": [
+      5,
+      0
+    ],
+    "execution": "feedback",
+    "step_stats": true
+  },
+  "budget": {
+    "cards": 32,
+    "pages": 454,
+    "cost_nano": 96000
+  },
+  "runs": {
+    "memory": {
+      "branch": "fork",
+      "chain_history": true,
+      "share_prefix": true
+    },
+    "full": {
+      "branch": "replay",
+      "execution": "step",
+      "keep_steps": true
+    }
+  },
+  "rates": {
+    "memory": {
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2,
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3
+    },
+    "full": {
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2,
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3
+    }
+  }
+}

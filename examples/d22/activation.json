@@ -1,0 +1,165 @@
+{
+  "schema": "cluster22/1",
+  "source": "synthetic/activation-queue",
+  "page_bytes": 1,
+  "budget_nano": 150,
+  "links": {
+    "activation": [
+      0,
+      4
+    ],
+    "pd": [
+      0,
+      1
+    ]
+  },
+  "routes": {
+    "s0>s1": [
+      "activation"
+    ],
+    "s1>d": [
+      "pd"
+    ]
+  },
+  "cards": {
+    "s0": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 5,
+      "rate": 1
+    },
+    "s1": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 5,
+      "rate": 1
+    },
+    "d": {
+      "kind": "X",
+      "models": [
+        "M"
+      ],
+      "pages": 5,
+      "rate": 1
+    }
+  },
+  "prices": {
+    "M": {
+      "X": {
+        "p0": [
+          0,
+          1,
+          1
+        ],
+        "p1": [
+          0,
+          2,
+          1
+        ],
+        "decode": [
+          0,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "id": 7,
+      "attempt": 0,
+      "dispatch_id": 0,
+      "arrival_ns": 0,
+      "deadline_ns": 40,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 8,
+      "attempt": 0,
+      "dispatch_id": 1,
+      "arrival_ns": 0,
+      "deadline_ns": 40,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 9,
+      "attempt": 0,
+      "dispatch_id": 2,
+      "arrival_ns": 0,
+      "deadline_ns": 40,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 10,
+      "attempt": 0,
+      "dispatch_id": 3,
+      "arrival_ns": 0,
+      "deadline_ns": 40,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    },
+    {
+      "id": 11,
+      "attempt": 0,
+      "dispatch_id": 4,
+      "arrival_ns": 0,
+      "deadline_ns": 40,
+      "model": "M",
+      "prompt": 1,
+      "pages": 1,
+      "steps": 1
+    }
+  ],
+  "layouts": [
+    {
+      "name": "serial",
+      "case": "credits",
+      "placement": {
+        "M": {
+          "pipeline": [
+            "s0",
+            "s1"
+          ],
+          "decode": "d",
+          "activation_bytes": 1,
+          "windows": [
+            5
+          ]
+        }
+      },
+      "service": "fifo"
+    },
+    {
+      "name": "dynamic",
+      "case": "credits",
+      "placement": {
+        "M": {
+          "pipeline": [
+            "s0",
+            "s1"
+          ],
+          "decode": "d",
+          "activation_bytes": 1,
+          "windows": [
+            5
+          ]
+        }
+      }
+    }
+  ]
+}

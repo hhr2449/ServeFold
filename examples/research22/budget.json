@@ -1,0 +1,79 @@
+{
+  "kind": "transfer",
+  "format": "qwen-b",
+  "windows": [
+    {
+      "start": 15120,
+      "limit": 1024
+    },
+    {
+      "start": 73300,
+      "limit": 1024
+    }
+  ],
+  "replicas": [
+    2,
+    3
+  ],
+  "common": {
+    "model": "position",
+    "pool": {
+      "pages": 32768,
+      "batch": 24,
+      "budget": 768
+    },
+    "admission": "grant",
+    "apc": "on",
+    "period_ns": 10000000,
+    "delay_ns": 2000000,
+    "gpu_hour_cost": "3/2"
+  },
+  "cases": [
+    {
+      "name": "least",
+      "route": "least"
+    },
+    {
+      "name": "kv",
+      "route": "kv"
+    },
+    {
+      "name": "credit",
+      "policy": "../../experiments/application22/credit.py"
+    }
+  ],
+  "slo": {
+    "ttft_ms": 250,
+    "e2e_ms": 5000,
+    "required_percent": 95
+  },
+  "intervention": {
+    "scope": "each_window",
+    "replicas": 3,
+    "case": "kv",
+    "first_visible": true
+  },
+  "seed": 22,
+  "reviews": [
+    {
+      "name": "baseline",
+      "ttft_ms": 250,
+      "e2e_ms": 5000,
+      "required_percent": 95
+    },
+    {
+      "name": "tighter",
+      "ttft_ms": 125,
+      "e2e_ms": 2500,
+      "required_percent": 95
+    },
+    {
+      "name": "cap",
+      "ttft_ms": 250,
+      "e2e_ms": 5000,
+      "required_percent": 95,
+      "gpu_hour_cost": 2,
+      "max_cost": "1/20"
+    }
+  ]
+}

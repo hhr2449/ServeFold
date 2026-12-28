@@ -1,0 +1,6 @@
+[
+  {"ttft_ms": 50, "tpot_ms": 25, "e2e_ms": 100, "min_rate": 0.95},
+  {"ttft_ms": 1, "e2e_ms": 2, "min_rate": 1},
+  {"tpot_ms": "1/3", "p99_ttft_ms": 1, "min_rate": "1/2"},
+  {"p95_tpot_ms": "79/11", "min_tokens_s": 100}
+]

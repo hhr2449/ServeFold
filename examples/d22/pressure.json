@@ -1,0 +1,18 @@
+{
+  "schema":"cluster22/live",
+  "source":"synthetic/D-R2 G05 sticky placement under page pressure",
+  "width":1,"chunk":32,"pages":2,"calendar":"heap","detail":true,
+  "sla":{"first_ns":45,"end_ns":56,"budget":156,"gap_pct":10},
+  "arrivals":[[10,0,0,0,16,2,0],[11,0,0,1,1,1,0]],
+  "arms":[
+    {"name":"wait","policy":"g05","pressure":"wait","credit":2,"rate":2,
+     "stages":[[1,1,0],[2,1,0]],
+     "experts":[[[1,0,0],[1,0,0],[3,0,0]],[[1,0,0],[1,0,0],[3,0,0]]]},
+    {"name":"restart","policy":"g05","pressure":"restart","credit":2,"rate":2,
+     "stages":[[1,1,0],[2,1,0]],
+     "experts":[[[1,0,0],[1,0,0],[3,0,0]],[[1,0,0],[1,0,0],[3,0,0]]]},
+    {"name":"room","policy":"g05","pressure":"restart","pages":3,"credit":2,"rate":3,
+     "stages":[[1,1,0],[2,1,0]],
+     "experts":[[[1,0,0],[1,0,0],[3,0,0]],[[1,0,0],[1,0,0],[3,0,0]]]}
+  ]
+}

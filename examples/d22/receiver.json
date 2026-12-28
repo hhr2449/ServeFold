@@ -1,0 +1,36 @@
+{
+  "source_sha256": "e9c55f7d11c9d395b13dd98a710be68c7f6a9a486b5aac0902c4f722180c9b8f",
+  "origin": "TCP historical two-GPU local",
+  "target_bytes": [
+    56626272,
+    94375008
+  ],
+  "solo": [
+    {
+      "bytes": 37751904,
+      "transfer": 15839582,
+      "ready": 157621928,
+      "service": 265368915
+    },
+    {
+      "bytes": 75500640,
+      "transfer": 30795082,
+      "ready": 194862323,
+      "service": 287085969
+    }
+  ],
+  "pair": [
+    {
+      "bytes": 37751904,
+      "transfer": 16036793,
+      "ready": 93938180,
+      "service": 188189410
+    },
+    {
+      "bytes": 75500640,
+      "transfer": 30400352,
+      "ready": 174309461,
+      "service": 267677769
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "trace": "small.csv",
+  "window": "seven external arrivals, two simultaneous groups",
+  "seed": 20,
+  "events": true,
+  "common": {
+    "pool": {"instances": 2, "batch": 4, "budget": 64, "pages": 32},
+    "model": "position",
+    "admission": "known",
+    "slo": {"ttft_ms": 6.5, "min_rate": 0.95}
+  },
+  "cases": [
+    {"name": "round-robin", "route": "rr"},
+    {"name": "least", "route": "least"},
+    {"name": "affinity", "route": "kv"},
+    {"name": "capped", "policy": "capped.py", "parameters": {"slack": 1}}
+  ],
+  "intervention": {"case": "least", "id": 2, "instance": 1}
+}

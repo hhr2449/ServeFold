@@ -1,0 +1,26 @@
+{
+  "kind": "scale",
+  "config": "../online20/scale-kv.json",
+  "reviews": [
+    {
+      "ttft_ms": 250,
+      "e2e_ms": 5000,
+      "min_rate": "19/20"
+    },
+    {
+      "ttft_ms": 10000,
+      "e2e_ms": 20000,
+      "min_rate": "9/10"
+    },
+    {
+      "ttft_ms": 10000,
+      "e2e_ms": 20000,
+      "tpot_ms": 25,
+      "min_rate": "9/10",
+      "p95_e2e_ms": 15000
+    },
+    {
+      "min_tokens_s": 1
+    }
+  ]
+}

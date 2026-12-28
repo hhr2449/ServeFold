@@ -40,17 +40,17 @@ bool prefill(){
  // The following additions form arithmetic progressions under the
  // standard integer clock. Arrival at the very end needs no earlier work.
  const i64 first_pairs=i64(s)*(2LL*r.c+s+1)/2;
- auto cost=[&](i64 n){
+ auto cost=[&](i64 n)->WideTime{
   if(cfg.profile)return cfg.profile->prefill_cost(n,cfg.budget,b,sumc,first_pairs);
   return i64(n*(5000000+40000LL*cfg.budget+sumc+b+first_pairs)+(i64(s)*s+b)*n*(n-1)/2);
  };
- auto end=next().first;
- if(end!=INT64_MAX&&cost(h-1)>=end-m.now){
+ auto end=event_ns(next());
+ if(end>=0&&cost(h-1)>=end-m.now){
   int l=1,u=h-1;
   while(l<u){int z=(l+u)/2;if(cost(z)>=end-m.now)u=z;else l=z+1;}
   h=l;++m.fill_arrival;
  }
- if(cost(h)>cfg.timeout-m.now){
+ if(cfg.timeout!=INT64_MAX&&cost(h)>cfg.timeout-m.now){
   int l=0,u=h-1;
   while(l<u){int z=(l+u+1)/2;if(cost(z)<=cfg.timeout-m.now)l=z;else u=z-1;}
   h=l;++m.fill_cut;
@@ -79,11 +79,11 @@ bool prefill(){
  if(cfg.dump==1){
   for(int t=1;t<=h;t++){
    int left=pool.freeN-need(t);
-   cout<<"S "<<m.steps+t<<" "<<m.now+cost(t-1)<<" "<<left;
+   cout<<"S "<<m.steps+t<<" "<<time_after(m.now,cost(t-1))<<" "<<left;
    for(int i=0;i<b;i++){
     int j=live[i];cout<<" "<<j<<",1,"<<qs[j].c+t+missing(i)<<",-1";
    }
-   cout<<" "<<r.id<<","<<s<<","<<r.c+t*s<<",-1 F "<<left<<" "<<m.now+cost(t)<<"\n";
+   cout<<" "<<r.id<<","<<s<<","<<r.c+t*s<<",-1 F "<<left<<" "<<time_after(m.now,cost(t))<<"\n";
   }
  }
  PHASE(cache);
@@ -110,6 +110,6 @@ bool prefill(){
   auto &d=qs[live[i]];d.grant=1;d.hit=-1;d.computed+=h;d.out+=h;
  }
  m.generated+=i64(b)*h;m.computed+=i64(cfg.budget)*h;m.steps+=h;
- m.skipped+=h;++m.jumps;m.visits+=b+1;m.now+=cost(h);
+ m.skipped+=h;++m.jumps;m.visits+=b+1;m.now=time_after(m.now,cost(h));
  return true;
 }

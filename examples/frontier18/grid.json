@@ -1,0 +1,86 @@
+[
+  {
+    "instances": 4,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 4
+  },
+  {
+    "instances": 4,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 1
+  },
+  {
+    "instances": 4,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 0
+  },
+  {
+    "instances": 3,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 4
+  },
+  {
+    "instances": 3,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 1
+  },
+  {
+    "instances": 3,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 0
+  },
+  {
+    "instances": 2,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 4
+  },
+  {
+    "instances": 2,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 1
+  },
+  {
+    "instances": 2,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 0
+  },
+  {
+    "instances": 1,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 4
+  },
+  {
+    "instances": 1,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 1
+  },
+  {
+    "instances": 1,
+    "batch": 2,
+    "budget": 64,
+    "pages": 16,
+    "affinity": 0
+  }
+]

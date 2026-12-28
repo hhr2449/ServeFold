@@ -11,22 +11,55 @@ struct FrontPoolT: StrongPool<true>{
  using Base=StrongPool<true>;
  struct State {int R=0,H=0,list=0;};
  struct End {int g,len,prev,next;};
+#ifndef SF_ROUTING18
  vector<State> groups;
+#else
+ Directory18<State> groups;
+ PageWatch18* watch=nullptr;
+ Shadow18* shadow=nullptr;
+ int worker=0;
+#endif
  vector<End> ends{{}};
  int vacant=0;
  i64 blocks=0,thaws=0,scans=0,materialized=0,active_hits=0;
+ i64 retired_pages=0,appended_to_gap=0,joined_gaps=0;
  FrontPoolT(int cap,const Input& in):Base(cap,in),groups(in.widths.size()){
   BOOK(book.init(0,in.rows.size()));
-  if(block!=16384&&block!=32768)throw invalid_argument("endpoint method requires --width=16384 or 32768");
+  if(block!=16384&&block!=32768&&block!=65536)throw invalid_argument("endpoint method requires --width=16384, 32768 or 65536");
+#ifndef SF_ROUTING18
   for(int w:in.widths)if(w>block)throw invalid_argument("path too wide");
+#endif
   vector<int>().swap(offset);
  }
+#ifdef SF_ROUTING18
+ size_t pool_bytes()const{return Base::pool_bytes()+groups.bytes();}
+#else
  size_t pool_bytes()const{return Base::pool_bytes()+sizeof(State)*groups.capacity();}
+#endif
  size_t buffer_bytes()const{return Base::buffer_bytes()+sizeof(End)*ends.capacity();}
  void v3_stats(ostream&o)const{
   Base::v3_stats(o);
   o<<",\"lru_pieces\":"<<blocks<<",\"repin_pieces\":"<<thaws<<",\"end_scans\":"<<scans
    <<",\"materialized\":"<<materialized<<",\"active_hit_pages\":"<<active_hits;
+  o<<",\"retired_pages\":"<<retired_pages<<",\"appended_to_gap\":"<<appended_to_gap<<",\"joined_gaps\":"<<joined_gaps;
+ }
+ // No future lookup can refer to a completed request's private pages.
+ // Preserve the queue distance to every shared or resumable run.
+ void append_gap(int n){
+  int b=cell[0].prev;
+  if(cell[b].key==INT32_MIN){cell[b].refs+=n;++appended_to_gap;}
+  else insert_before(create(INT32_MIN,n),0);
+ }
+ // Removing a named run can expose two adjacent anonymous intervals.
+ // The sentinel's key is zero. No request holds a handle to a gap.
+ void remove_named(int b){
+  int left=cell[b].prev,right=cell[b].next;
+  unlink(b);
+  if(cell[left].key==INT32_MIN&&cell[right].key==INT32_MIN){
+   cell[left].refs+=cell[right].refs;
+   unlink(right);recycle(right);
+   ++joined_gaps;
+  }
  }
  // Handles are ~endpoint for a held prefix, or a positive page-copy id.
  int hold(int g,int n){
@@ -50,7 +83,7 @@ struct FrontPoolT: StrongPool<true>{
    thaws++;
    if(s.H+w>n){cell[b].pos+=n-s.H;s.H=n;break;}
    s.H+=w;first[g]=s.H<s.R?cell[b].refs:0;
-   unlink(b);recycle(b);
+   remove_named(b);recycle(b);
   }
  }
  void drop(int id){
@@ -92,11 +125,25 @@ struct FrontPoolT: StrongPool<true>{
     n-=w;
    }else if(cell[b].pos<0){
     auto &s=groups[g];int w=-cell[b].pos;
+#ifdef SF_ROUTING18
+    if(shadow)shadow->lost(g,dropped-max(0,n-w));
+    if(watch)watch->change(worker,g,s.R-min(n,w),s.R,false);
+#endif
     s.R-=min(n,w);assert(s.R>=s.H);
     if(s.H==s.R)first[g]=0;
     if(n<w){cell[b].pos+=n;++partial_drops;break;}
     n-=w;
-   }else{evict_page(b,g);--n;}
+   }else{
+#ifdef SF_ROUTING18
+    if(shadow)shadow->lost(g,dropped-n+1);
+    if(watch){
+     int pos=cell[b].pos;
+     auto &link=details[~first[g]].pages[pos];
+     if(link.first==link.last)watch->change(worker,g,pos,pos+1,false);
+    }
+#endif
+    evict_page(b,g);--n;
+   }
    unlink(b);recycle(b);
   }
  }
@@ -135,6 +182,9 @@ struct FrontPoolT: StrongPool<true>{
    auto &s=slots[idle.back()];s.pins.clear();s.cursor=0;
    for(auto [g,end]:a.runs){
     if(j>=n)break;
+#ifdef SF_ROUTING18
+    if(shadow)shadow->read(g,dropped);
+#endif
     int want=min(n,end)-j;
     if(first[g]<0){
      auto &v=details[~first[g]].pages;
@@ -175,7 +225,7 @@ struct FrontPoolT: StrongPool<true>{
    r.slot=idle.back();idle.pop_back();
    auto &s=slots[r.slot];int pos=0;
    for(int &pin:s.pins){
-    if(pin>0){if(!cell[pin].refs++)unlink(pin);++pos;}
+    if(pin>0){if(!cell[pin].refs++)remove_named(pin);++pos;}
     else{
      while(a.runs[s.cursor].end<=pos)++s.cursor;
      int g=~pin,n=min(a.runs[s.cursor].end,len)-pos;
@@ -185,7 +235,7 @@ struct FrontPoolT: StrongPool<true>{
    }
    assert(pos==len);add_records(s.pins.size());freeN-=to_pin;active_hits+=len-to_pin;
   }
-  if(int t=tail_span(r)){int b=r.tail.key;unlink(b);recycle(b);freeN-=t;}
+  if(int t=tail_span(r)){int b=r.tail.key;remove_named(b);recycle(b);freeN-=t;}
   r.tail.key=-1;r.c=m*P;
   BOOK(book.commit(0,r.id,0,r.pinned_pages,recs-before));
  }
@@ -201,6 +251,10 @@ struct FrontPoolT: StrongPool<true>{
    int start=s.cursor?a.runs[s.cursor-1].end:0;
    int pos=j-start,len=min(end,hi)-start;
    auto &q=groups[g];
+#ifdef SF_ROUTING18
+   if(shadow)shadow->read(g,dropped);
+   if(watch)watch->change(worker,g,pos,len,true);
+#endif
    if(first[g]>=0&&pos==q.R){
     if(!pos)v.push_back(hold(g,len));
     else{
@@ -232,19 +286,27 @@ struct FrontPoolT: StrongPool<true>{
   r.grant=k;r.c=end;
  }
  void observe(int j,vector<Req>& qs){observe_with(*this,j,qs);}
- void release(Req&r,bool apc){
+ void release(Req&r,bool apc){release(r,apc,input.rows[r.id]);}
+ void release(Req&r,bool apc,const Row& a){
   assert(apc);
   int uncached=r.c%P!=0;freeN+=uncached;
 #ifdef TAIL_LRU
-  if(uncached)insert_before(create(INT32_MIN,uncached),0);
+  if(uncached)append_gap(uncached);
 #else
   unhashed+=uncached;
 #endif
-  const auto &a=input.rows[r.id];
   if(r.eager<a.shared)publish_to(a,r,min(a.shared,r.c/P));
   released+=r.pinned_pages;
   int tail=r.c/P-r.pinned_pages;
-  if(tail){int b=create(~r.id,tail);r.tail.key=b;insert_before(b,0);freeN+=tail;}
+  if(tail){
+   // The optional internal audit contract also prints retired owner IDs.
+#ifndef AUDIT
+   if(r.end>=0){append_gap(tail);retired_pages+=tail;}
+   else
+#endif
+   {int b=create(~r.id,tail);r.tail.key=b;insert_before(b,0);}
+   freeN+=tail;
+  }
   if(r.slot>=0){
    auto &v=slots[r.slot].pins;
    for(auto it=v.rbegin();it!=v.rend();++it){

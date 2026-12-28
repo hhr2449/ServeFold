@@ -1,0 +1,5344 @@
+{
+  "schema": "ServeFold.pressure22/1",
+  "evidence": "eac85bc4b57c64c2f8b004ace2d792f477833b128b7691272c9c63a786bcdbe5",
+  "cases": {
+    "page2-a3-free-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 1,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 15,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a3-free-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 2,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 15,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a3-free-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 3,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 15,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a3-single-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 1,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 1,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a3-single-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 2,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a3-single-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 3,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-free-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 1,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 15,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 16,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 17,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 18,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-free-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 2,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 15,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 16,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 17,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 18,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-free-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 3,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 15,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 16,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 17,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 18,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-single-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 1,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 1,
+              "retained": 1
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [
+            1
+          ],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 3,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-single-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 2,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page2-a6-single-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 2,
+      "spec_limit": 3,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-free-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 1,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 15,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-free-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 2,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 15,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-free-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 3,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 15,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-single-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 1,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 1,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-single-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 2,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a3-single-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 3,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 3,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 2,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 0
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 2,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-free-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 1,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 15,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 16,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 17,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 18,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-free-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 2,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 15,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 16,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 17,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 18,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-free-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 3,
+      "intervention": false,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 15,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 16,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 17,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 18,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-single-w1": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 1,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 2,
+              "position": 14,
+              "draft": [
+                994
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 1,
+              "retained": 1
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-single-w2": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 2,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 3,
+              "position": 14,
+              "draft": [
+                994,
+                442
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    },
+    "page3-a6-single-w3": {
+      "rows": [
+        {
+          "ids": [
+            16,
+            16,
+            16,
+            994,
+            442,
+            998,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "n": 6,
+          "step": 0
+        },
+        {
+          "ids": [
+            83,
+            84
+          ],
+          "n": 2,
+          "step": 2
+        }
+      ],
+      "capacity": 3,
+      "spec_limit": 3,
+      "intervention": true,
+      "events": [
+        {
+          "step": 0,
+          "submitted": 1,
+          "free": 3,
+          "dispatch": 2,
+          "end": 2,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 14,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 14,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 1,
+          "submitted": 1,
+          "free": 2,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {},
+          "grants": [
+            {
+              "id": 0,
+              "paid": 4,
+              "position": 14,
+              "draft": [
+                994,
+                442,
+                998
+              ],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 15,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 0,
+          "end": 0,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 15,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 16,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 2,
+              "position": 0,
+              "draft": [],
+              "raw": [
+                284
+              ],
+              "emitted": [
+                284
+              ],
+              "cursor": 2,
+              "issued": 1,
+              "retained": 1
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "submitted": 2,
+          "free": 0,
+          "dispatch": 0,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 16,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 17,
+              "issued": 2,
+              "retained": 2
+            },
+            {
+              "id": 1,
+              "paid": 1,
+              "position": 2,
+              "draft": [],
+              "raw": [
+                1946
+              ],
+              "emitted": [
+                1946
+              ],
+              "cursor": 3,
+              "issued": 1,
+              "retained": 0
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 1,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 17,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 18,
+              "issued": 2,
+              "retained": 2
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "submitted": 2,
+          "free": 1,
+          "dispatch": 1,
+          "end": 3,
+          "victims": [],
+          "suppress": {
+            "0": [
+              994,
+              442,
+              998
+            ]
+          },
+          "grants": [
+            {
+              "id": 0,
+              "paid": 1,
+              "position": 18,
+              "draft": [],
+              "raw": [
+                16
+              ],
+              "emitted": [
+                16
+              ],
+              "cursor": 19,
+              "issued": 2,
+              "retained": 0
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        [
+          284,
+          1946
+        ]
+      ]
+    }
+  }
+}

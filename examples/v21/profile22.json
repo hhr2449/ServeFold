@@ -1,0 +1,114 @@
+{
+  "example": {
+    "budget": {
+      "cards": 32,
+      "cost_nano": 96000,
+      "pages": 454
+    },
+    "goals": [
+      [
+        1,
+        3,
+        140,
+        410
+      ],
+      [
+        7,
+        7,
+        1050,
+        1050
+      ],
+      [
+        8,
+        8,
+        500,
+        500
+      ],
+      [
+        9,
+        9,
+        500,
+        500
+      ],
+      [
+        10,
+        10,
+        500,
+        500
+      ],
+      [
+        11,
+        11,
+        500,
+        500
+      ],
+      [
+        12,
+        12,
+        500,
+        500
+      ],
+      [
+        13,
+        13,
+        500,
+        500
+      ],
+      [
+        14,
+        14,
+        500,
+        500
+      ],
+      [
+        15,
+        15,
+        500,
+        500
+      ]
+    ],
+    "inputs": {
+      "clock": "tensor:inputs/365baf30af0102063d27d4e6ddb16cc1d011c85453f22a67970ab61094ad3580.cfg",
+      "cluster": "inputs/98e4edefb599f37f6ec462157ccf42edd09943d85b9ed8447030f0b83d0ee7b6.cfg",
+      "jobs": "inputs/3387e0622c4148c2b4747a94198aac2f83154380a990d8708435a07ff1f7fd5d.pd",
+      "memory": "inputs/698cc338180d102c98c607fa2ba9c71e0ad365e5229ce134f5393452117c3d05.memory",
+      "rules": "inputs/ecb495774c64d48d787cb158ecefe4b7e9e2f952e75a794c9c4b41a85f4d86f9.flow",
+      "steps": "inputs/85864d9d0fcc0b6a57e1234414e1428086e3999a91940273913831ad0c49ab96.steps",
+      "templates": "inputs/9c902d25a7afce6d26eae96653fa87b706f20cd1e158111786088285f148cc53.txt",
+      "topology": "paths:inputs/04e3522f963dca5527efc008079b90390c83518f5448983b95d1fc5652680824.paths",
+      "windows": "inputs/caf855b8698be56c5d981b9b1d45ce46956e46528d5ef095852f92c470286843.windows",
+      "wire_routes": "inputs/315a88df327bd191b2b7ddfa17ba602ac32451c4cf2be2a409d75b92d9d19b33.routes"
+    },
+    "rates": {
+      "D0": 3,
+      "D1": 3,
+      "D2": 3,
+      "D3": 3,
+      "D4": 3,
+      "D5": 3,
+      "D6": 3,
+      "D7": 3,
+      "P0": 2,
+      "P1": 2,
+      "P2": 2,
+      "P3": 2,
+      "P4": 2,
+      "P5": 2,
+      "P6": 2,
+      "P7": 2
+    }
+  },
+  "example_path": "examples/v21/studies/device/policies.json",
+  "extensions": [
+    "agent",
+    "agent-pair",
+    "fork-age",
+    "same-cut",
+    "fork-pair",
+    "route-receipt",
+    "locked06",
+    "fair08"
+  ],
+  "parent": "C27a",
+  "previous_id": "ee0f3e56b5fd0fccbbd00209fb682d7ca6259083367a0b54e496b832e5fc1934"
+}

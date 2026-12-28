@@ -1,36 +1,111 @@
 #!/usr/bin/env python3
-"""ServeFold single-pool simulation and minimum-capacity queries."""
+"""ServeFold inference simulation and capacity planning."""
 import argparse
 import json
 import sys
-from decimal import Decimal, InvalidOperation
+from decimal import InvalidOperation
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent/'python'))
+from version20 import VERSION
+import flow
+import cluster
+import tier
+import pd
 from engine import MODES
-from search import execute, pick
-from workload import POLICIES
+from workload import POLICIES, integer_ns
 
 
 def limits(a):
-    if a.action not in ('ask', 'pick'):
+    if a.action not in ('ask', 'pick', 'judge'):
         return None
     key = 'finish_ns' if a.finish_s is not None else 'drain_ns'
-    x = Decimal(a.ttft_ms)*10**6
-    y = Decimal(a.finish_s if a.finish_s is not None else a.drain_s)*10**9
-    if not all(v.is_finite() and 0 <= v < 2**63 for v in (x,y)):
-        raise ValueError('use nonnegative finite time limits within int64 ns')
-    return int(x), key, int(y)
+    x = integer_ns(a.ttft_ms,6)
+    y = integer_ns(a.finish_s if a.finish_s is not None else a.drain_s,9)
+    return x, key, y
+
+
+PLATFORM = {
+    'lead': ('lead22','compare paired and sequential generation with two response limits'),
+    'restart': ('sarathi22','replay preemption with the original or remaining output limit'),
+    'action': ('action22','advise on a visible routing decision with a local cost model'),
+    'tensor': ('tensor22','build or use a measured TP2 step model'),
+    'sku': ('sku22','compare device profiles for a supported forward shape'),
+    'deploy': ('deploy22','choose a deployment and audit it against held-out observations'),
+    'explore-grid': ('explore22','score multiple service limits over a single grid'),
+    'budgets': ('budgets22','select affordable configurations by service and price'),
+    'query-index': ('online22','apply new thresholds to an existing query index'),
+    'price-grid': ('price22','build and query exact price intervals for a KV routing grid'),
+    'speculate': ('specstudy22','select an output policy and compare it with held-out device observations'),
+    'decode-choice': ('choice22','choose ordinary or n-gram decoding using visible requests'),
+    'robust-grid': ('robust22','find one policy meeting every window and budget'),
+    'forecast': ('free22','fit a local single-worker profile and forecast joint capacity'),
+    'holdout': ('holdout22','score predicted choices against paired measurements from the embedded example or a file'),
+    'public': ('public22','import and compare local public benchmark measurements'),
+    'first': ('first22','select a generator using a local paired capture and a first-response budget'),
+    'report': ('report22','verify and render an offline research report'),
+    'decision': ('decision22','audit a sealed prediction against independent per-request outcomes'),
+    'generator': ('timing22','calibrate and select a paired generator with a first-response deadline'),
+    'recheck': ('recheck22', 're-evaluate joint SLOs against an archived run without simulating again'),
+    'intervene': ('intervene22', 'run or audit a controlled PD intervention and a generation study'),
+    'choose': ('select22', 'query a budget-ordered KV grid under separate p90 limits'),
+    'placement': ('cluster22', 'execute a distributed placement and network plan'),
+    'calibrate': ('device22', 'build a device profile or query an observed batch shape'),
+    'research': ('research22', 'compare online policies and controlled interventions under a service budget'),
+    'ingest': ('ingest20', 'validate and normalize a shared CSV or Qwen B window'),
+    'turns': ('turns20', 'convert token continuations into a shared trace with dependencies'),
+    'online': ('online20', 'route external arrivals online with optional intervention'),
+    'compare': ('compare20', 'index two runs and report per-request SLO changes'),
+    'measure': ('timing20', 'record local execution time and sampled process-tree RSS'),
+    'extend': ('extensions20', 'run a single-worker policy or PD host configuration'),
+    'study': ('study20', 'run or resume a frozen list of online router candidates'),
+    'windows': ('windows20', 'rank completed studies across workload windows and SLOs'),
+    'counterexample': ('counter20', 'search for and rerun a loss against least unfinished'),
+    'explore': ('explore20', 'browse comparison indexes on this computer'),
+    'device': ('device20', 'verify a local measurement archive against sealed predictions'),
+    'export': ('export20', 'export a study or multi-window ranking with reference evidence'),
+    'replay': ('export20', 'rerun a trusted extracted study or ranking and verify the outcome'),
+}
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1] in PLATFORM:
+        from importlib import import_module
+        module = import_module(PLATFORM[sys.argv[1]][0])
+        return (module.replay_cli if sys.argv[1] == 'replay' else module.cli)(sys.argv[2:])
+    if sys.argv[1:2] == ['demo']:
+        from servefold import demo
+        p = argparse.ArgumentParser(prog='servefold demo', description=demo.__doc__)
+        p.add_argument('--out', required=True, type=Path, help='new result directory')
+        try:
+            print(json.dumps(demo(p.parse_args(sys.argv[2:]).out)))
+        except (ValueError, OSError, RuntimeError) as error:
+            p.error(str(error))
+        return
+    if len(sys.argv)>1 and (sys.argv[1]=='simulate' or
+            (sys.argv[1]=='search' and any(x.split('=')[0]=='--config' for x in sys.argv[2:]))):
+        from api18 import cli
+        return cli(sys.argv[1], sys.argv[2:])
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--version', action='version', version='ServeFold 0.1.0-rc1')
+    p.add_argument('--version', action='version', version='ServeFold '+VERSION)
     sub = p.add_subparsers(dest='action', required=True)
-    for name, help_text in [('run','simulate one configuration'), ('search','compute a surface'),
-                            ('pick','select from an existing surface'), ('ask','solve a minimum-page query')]:
+    sub.add_parser('demo', help='run the bundled shared-prefix workload')
+    for name, (_, help_text) in PLATFORM.items():
+        sub.add_parser(name, help=help_text)
+    sub.add_parser('simulate', help='run a cluster or PD JSON configuration')
+    import margin18
+    margin18.arguments(sub)
+    flow.arguments(sub)
+    cluster.arguments(sub)
+    tier.arguments(sub)
+    pd.arguments(sub)
+    for name, help_text in [('run','simulate one configuration'), ('search','compute a surface with --grid or --config'),
+                            ('pick','select from an existing surface'), ('ask','solve a minimum-page query'),
+                            ('judge','check one cell against exact SLOs without keeping quantiles')]:
         s = sub.add_parser(name, help=help_text)
-        if name in ('ask','pick'):
+        if name == 'search':
+            s.epilog = 'For cluster and PD grids use servefold search --config FILE --trace TRACE --out DIR.'
+        if name in ('ask','pick','judge'):
             s.add_argument('--ttft-ms', required=True)
             g = s.add_mutually_exclusive_group(required=True)
             g.add_argument('--finish-s')
@@ -40,20 +115,35 @@ def main():
             continue
         s.add_argument('trace', type=Path, help='CSV or trusted KVT1')
         s.add_argument('--out', type=Path, required=True)
-        s.add_argument('--engine', choices=MODES, default='auto')
+        s.add_argument('--engine', choices=MODES, default='stream' if name=='judge' else 'auto')
+        s.add_argument('--rank-replay', action='store_true', help='bounded-memory exact p90 through deterministic replay')
+        s.add_argument('--direct-paths', action='store_true', help='read shared KVT paths once without compiling a forest')
+        s.add_argument('--resident', action='store_true', help='retain compact flat arrivals across stream runs')
         s.add_argument('--apc', choices=('on','off'), help='CSV default on, KVT1 uses its header')
         s.add_argument('--reclaim', choices=('tail','head'), default='tail',
                        help='return anonymous pages at tail (default) or head (make head)')
-        s.add_argument('--profile', type=Path)
+        s.add_argument('--page-size', type=int, choices=(8,16,32,64), default=16)
+        s.add_argument('--local-decode', action='store_true',
+                       help='use a timing wheel and local preemption with stream or adaptive')
+        s.add_argument('--admission', choices=('grant','known','align','slack'), default='grant',
+                       help='check this grant, known length, or prior demand over one or P rounds')
+        s.add_argument('--atomic-prefill', action='store_true', help='admit only full prompts and recomputations')
+        clock = s.add_mutually_exclusive_group()
+        clock.add_argument('--profile', type=Path)
+        clock.add_argument('--clock', choices=('position','stages'), default='position')
+        s.set_defaults(cancel=None, grant_reuse=False)
         s.add_argument('--lanes', type=int, default=1, help='concurrent task trees')
+        s.add_argument('--fair-chunk', type=int, help='adaptive prefill minimum, requires chunk=0')
+        s.add_argument('--surge', help='switch at outstanding count T to T,budget,chunk')
         s.add_argument('--epoch', help='alternate H,budget,chunk every H logical rounds')
         for flag in ('step','no-pure','no-mixed'):
             s.add_argument('--'+flag, action='store_true')
         s.set_defaults(workers=1, tiles=False, shared_width=False, policy_reuse=False, resume=False, seconds=None, requests=False,
                        no_batch_reuse=False, no_capacity_reuse=False, no_early=False)
-        if name != 'ask':
+        if name not in ('ask','judge'):
             s.add_argument('--requests', action='store_true')
-        if name == 'run':
+        if name in ('run','judge'):
+            s.add_argument('--cancel', type=Path, help='CSV of id,cancel_ns, at round boundaries')
             s.add_argument('--pages', type=int, required=True)
             s.add_argument('--budget', type=int, default=2048)
             s.add_argument('--batch', type=int, default=64)
@@ -65,7 +155,8 @@ def main():
             s.add_argument('--workers', type=int, choices=range(1,9), default=1)
             s.add_argument('--resume', action='store_true')
             s.add_argument('--seconds', type=float, help='soft deadline at wave boundaries')
-            s.add_argument('--policy-reuse', action='store_true', help='reuse shared traces when policy orders coincide')
+            s.add_argument('--grant-reuse', action='store_true', help='certify joint changes to budget, chunk and width')
+            s.add_argument('--policy-reuse', action='store_true', help='reuse shared or grant-certified traces when policy orders coincide')
             s.add_argument('--shared-width', action='store_true', help='certify equivalent batch widths on external shared traces')
             s.add_argument('--tiles', action='store_true', help='try certified subtraces on private static FCFS')
             s.add_argument('--no-batch-reuse', action='store_true')
@@ -76,9 +167,16 @@ def main():
             early.add_argument('--issued-only', action='store_true', help='count only issued first tokens for TTFT rejection')
             s.add_argument('--no-bound', action='store_true')
     a = p.parse_args()
+    if a.action == 'judge' and (a.engine not in ('stream','adaptive') or a.cancel):
+        p.error('judge requires stream or adaptive and no cancellation')
     try:
+        modules = {'flow':flow, 'cluster':cluster, 'tier':tier, 'pd':pd, 'certify':margin18}
+        if a.action in modules:
+            print(json.dumps(modules[a.action].run(a)))
+            return
         if a.action != 'pick' and (a.lanes < 1 or (a.seconds is not None and not a.seconds > 0)):
             p.error('lanes and seconds must be positive')
+        from search import execute, pick
         result = pick(a.surface, limits(a)) if a.action == 'pick' else execute(a, limits(a))
         print(json.dumps(result))
     except (ValueError, KeyError, InvalidOperation, OSError, RuntimeError) as error:

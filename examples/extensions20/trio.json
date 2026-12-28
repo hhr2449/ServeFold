@@ -1,0 +1,11 @@
+{
+  "kind": "policy",
+  "trace": "queue.csv",
+  "pool": {"batch": 3, "budget": 40, "pages": 16, "chunk": 20},
+  "admission": "known",
+  "extensions": {
+    "scheduler": "policy.so",
+    "admission": "policy.so",
+    "model": "policy.so"
+  }
+}

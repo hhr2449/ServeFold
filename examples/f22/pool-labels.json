@@ -1,0 +1,301 @@
+{
+  "source": "38e0cba6de92dc1da69c47198f7cdba70af05ad0fa35a85f580bb1fb029be388",
+  "cases": {
+    "pool30": {
+      "arms": {
+        "0": {
+          "mean_ns": 95000502,
+          "ttft": [
+            24366020,
+            24366020,
+            24366020,
+            24366020,
+            24366020,
+            24366020
+          ],
+          "e2e": [
+            95000502,
+            95000502,
+            95000502,
+            95000502,
+            95000502,
+            95000502
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 4,
+          "victims": 0,
+          "paid": 96,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 24
+        },
+        "3": {
+          "mean_ns": 85875523,
+          "ttft": [
+            27620656,
+            27620656,
+            27620656,
+            27620656,
+            27620656,
+            27620656
+          ],
+          "e2e": [
+            50544332,
+            50544332,
+            50544332,
+            121206714,
+            121206714,
+            121206714
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 5,
+          "victims": 3,
+          "paid": 156,
+          "draft": 27,
+          "accepted": 9,
+          "rejected": 18,
+          "trimmed": 3,
+          "sent": 24
+        }
+      },
+      "outputs": [
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        }
+      ],
+      "forecast_first": null,
+      "steps": [
+        {
+          "paid": 78,
+          "drafts": 0,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [
+            0,
+            1,
+            2
+          ],
+          "victims": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "paid": 42,
+          "drafts": 0,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [
+            3,
+            4,
+            5
+          ],
+          "victims": []
+        }
+      ]
+    },
+    "pool31": {
+      "arms": {
+        "0": {
+          "mean_ns": 94824621,
+          "ttft": [
+            24208369,
+            24208369,
+            24208369,
+            24208369,
+            24208369,
+            24208369
+          ],
+          "e2e": [
+            94824621,
+            94824621,
+            94824621,
+            94824621,
+            94824621,
+            94824621
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 4,
+          "victims": 0,
+          "paid": 96,
+          "draft": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "trimmed": 0,
+          "sent": 24
+        },
+        "3": {
+          "mean_ns": 114627071,
+          "ttft": [
+            25537262,
+            25537262,
+            25537262,
+            25537262,
+            25537262,
+            25537262
+          ],
+          "e2e": [
+            92814047,
+            92814047,
+            92814047,
+            136440095,
+            136440095,
+            136440095
+          ],
+          "bad": 0,
+          "pass90": true,
+          "steps": 6,
+          "victims": 3,
+          "paid": 168,
+          "draft": 36,
+          "accepted": 9,
+          "rejected": 27,
+          "trimmed": 6,
+          "sent": 24
+        }
+      },
+      "outputs": [
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        },
+        {
+          "n": 4,
+          "first": null,
+          "common_tail": 4,
+          "equal": true
+        }
+      ],
+      "forecast_first": null,
+      "steps": [
+        {
+          "paid": 78,
+          "drafts": 0,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [],
+          "victims": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [
+            0,
+            1,
+            2
+          ],
+          "victims": []
+        },
+        {
+          "paid": 42,
+          "drafts": 0,
+          "finish": [],
+          "victims": []
+        },
+        {
+          "paid": 12,
+          "drafts": 9,
+          "finish": [
+            3,
+            4,
+            5
+          ],
+          "victims": []
+        }
+      ]
+    }
+  }
+}

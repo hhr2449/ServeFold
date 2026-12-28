@@ -1,0 +1,15 @@
+{
+  "prefill": [
+    {"pages": 6, "batch": 3, "budget": 48, "chunk": 32, "launch_ns": 10000, "token_ns": 1000},
+    {"pages": 5, "batch": 2, "budget": 32, "chunk": 24, "launch_ns": 8000, "token_ns": 1100}
+  ],
+  "decode": [
+    {"pages": 7, "batch": 3, "launch_ns": 18000, "token_ns": 1000},
+    {"pages": 5, "batch": 2, "launch_ns": 14000, "token_ns": 1600}
+  ],
+  "setup_ns": 5000,
+  "page_ns": 30000,
+  "route": "cache",
+  "reuse": true,
+  "release": "page"
+}

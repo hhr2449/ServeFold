@@ -2,7 +2,7 @@
 // Same four p90 / deadline checks used by compact_baseline/grid/score.py.
 // The caller requests planning only on task graphs with no cancellations.
 template<class Q>
-void plan_grid(ostream& o,const Input& in,const Q& qs,const Conf& c,i64 ttft){
+size_t plan_grid(ostream& o,const Input& in,const Q& qs,const Conf& c,i64 ttft){
  vector<i64> finish(in.size.size()),jct;
  for(const auto&r:qs){
   int t=in.rows[r.id].tree;
@@ -20,4 +20,5 @@ void plan_grid(ostream& o,const Input& in,const Q& qs,const Conf& c,i64 ttft){
  o<<",\"jct\":"<<jct[p]<<",\"queued_jct\":"<<sorted[p]<<",\"all\":"<<last
   <<",\"delivered_by_deadline\":"<<upper_bound(sorted.begin(),sorted.end(),c.target[1])-sorted.begin()
   <<",\"feasible\":"<<pass;
+ return (finish.capacity()+sorted.capacity()+jct.capacity())*sizeof(i64);
 }
