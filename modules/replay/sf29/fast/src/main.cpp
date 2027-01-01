@@ -39,13 +39,16 @@ struct CrossPool:Pool{
 };
 
 Input input(Conf& cfg,Receipt& record){
- if(take<u32>()!=0x29020000u+P)throw invalid_argument("Fast protocol mismatch");
+ if(take<u32>()!=0x30010000u+P)throw invalid_argument("Fast protocol mismatch");
  const auto n=take<int>(),edges=take<int>();
  cfg.cap=take<int>();
  cfg.batch=take<int>();
  cfg.budget=take<int>();
  cfg.apc=take<int>();
  cfg.reserve=take<int>();
+ cfg.by_priority=take<int>();
+ int threshold=take<int>();
+ if(threshold)cfg.chunk=threshold;
  cfg.rate=1;
  cfg.fixed=true;
  cfg.cross=true;
@@ -71,6 +74,7 @@ Input input(Conf& cfg,Receipt& record){
   a.tree=0;
   a.ts=take<i64>();
   a.p=take<int>();a.d=take<int>();
+  a.priority=take<int>();
   if(a.ts<0||a.p<=0||a.d<=0||a.p>65536||a.d>65536-a.p||pages(a.p+a.d-1)>cfg.cap)
    throw invalid_argument("unsupported Fast sequence");
   words.resize(a.p+a.d);

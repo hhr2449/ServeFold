@@ -78,6 +78,7 @@ struct Run { int key, end; };
 struct Row{
  i64 ts;
  int p,d;
+ int priority=0;
  vector<u32> path;
  int tree=-1, incoming=0;
  vector<Edge> after;
@@ -370,6 +371,7 @@ struct Conf {
  struct Profile *profile=nullptr;
  int lanes=4;
  bool fixed=false;
+ bool by_priority=false;
  const vector<int>* priority=nullptr;
  i64 cutoff=INT64_MAX,timeout=INT64_MAX;
  enum Registration { Immediate, DAG, Online, Depth } registration=Immediate;
@@ -402,6 +404,7 @@ struct Chain{Node *first=nullptr,*last=nullptr;};
 struct Private15;
 struct Anon15;
 struct BasicReq {
+ int entry=0,grant_blocks=0;
  int slot=-1,peak_c=0,entered_h=0;
  i64 ts=-1,first=-1,end=-1,admit=-1,hits=0,computed=0;
  int preempt=0,pending=0,eager=0;
@@ -511,7 +514,10 @@ struct Pool {
  void advance(const Row&a,Req&r,int k){
   int end=r.c+k;
   int more=pages(end)-pages(r.c);
+  // Save the actual successful reservation with the grant. A later
+  // preemption can return these pages and spend them again in this pass.
   if(more)consume(more);
+  r.grant_blocks=more;
   int hi=min((int)a.path.size(),end/P);
   for(int j=(int)r.held.size();j<hi;j++)publish(r,a.path[j]);
   r.grant=k;r.c=end;

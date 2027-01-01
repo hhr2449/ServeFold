@@ -23,6 +23,7 @@ def arguments():
         ("batch", "replay JSON Lines cases with one reusable serial session"),
         ("corpus", "check multiple backends on JSON Lines, saving non-equal cases"),
         ("diff", "compare two stored receipts without running an engine"),
+        ("port", "audit a manifest of native revisions and a shared Fast receipt offline"),
         ("reduce", "replay a discrepancy with a bounded request/token reduction"),
     ):
         p = subs.add_parser(command, help=helptext)
@@ -76,6 +77,10 @@ def execute(args):
             clock=dict(kind="step", step_ns=5000000))
         result = qwen(args.input, args.start, args.count, settings["config"], settings["clock"])
         return result, dict(name=result["name"],requests=args.count), True
+    if args.cmd == "port":
+        from .portability import audit
+        report = audit(args.input)
+        return report, dict(agreement=report["agreement"], revisions=list(report["revisions"])), report["agreement"]
     if args.cmd == "explain":
         from .render import render
         page = render(read(args.input))

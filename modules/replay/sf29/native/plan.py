@@ -71,7 +71,8 @@ class Planner:
                 if n < 2:
                     return self.reject("page_change")
         # Include one more grant for each running owner: this is when the
-        # unmodified worker consumes the block delta. Newcomers are FCFS-last.
+        # unmodified worker consumes the block delta. Running owners go
+        # before waiting arrivals under both supported policies.
         rounds, extra = divmod(s.kv_cache_manager.block_pool.get_num_free_blocks(),
                                len(growth))
         n = min(n, rounds*page + sorted(growth)[extra]-1)

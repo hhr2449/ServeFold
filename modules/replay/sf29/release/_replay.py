@@ -15,15 +15,19 @@ class Driver:
         self.record_shape = spec["kind"] == "linear"
         self.audit = audit
         self.index = {}
+        self.request_keys = []
         self.rows = [None] * len(graph.rows)
         self.steps = []
         self.events = []
         self.victims = []
-        self.now = self.calls = 0
+        self.reservations = {}
+        self.withdrawals = []
+        self.now = self.calls = self.empty_steps = 0
+        self.updates = self.deliveries = 0
         self.pool = scheduler.kv_cache_manager.block_pool
         self.allocated = self.lookups = self.rejections = 0
 
-    def observe(self, hooks):
+    def observe(self, hooks, llm):
         """Read actual allocations and victim order. Never change a scheduling decision."""
         m = self.s.kv_cache_manager
         pool = self.pool
@@ -31,6 +35,18 @@ class Driver:
         lookup = m.get_computed_blocks
         reserve = m.allocate_slots
         preempt = self.s._preempt_request
+        update = self.s.update_from_output
+        deliver = llm.output_processor.process_outputs
+
+        def updated(*args, **kw):
+            answer = update(*args, **kw)
+            self.updates += 1
+            return answer
+
+        def delivered(*args, **kw):
+            answer = deliver(*args, **kw)
+            self.deliveries += 1
+            return answer
 
         def blocks(*args, **kw):
             answer = alloc(*args, **kw)
@@ -41,15 +57,18 @@ class Driver:
             self.lookups += 1
             return lookup(*args, **kw)
 
-        def slots(request, *args, **kw):
+        def slots(request, num_new_tokens, *args, **kw):
             free = pool.get_num_free_blocks()
-            answer = reserve(request, *args, **kw)
+            before = self.allocated
+            answer = reserve(request, num_new_tokens, *args, **kw)
             if answer is None:
                 self.rejections += 1
                 self.events.append(dict(kind="allocation_denied", step=self.calls+1,
                     id=self.rows[self.index[request.request_id]]["id"], free_before=free,
                     computed=request.num_computed_tokens, requested=request.num_tokens,
                     full_isl=kw.get("full_sequence_must_fit", False)))
+            else:
+                self.reservations[request.request_id] = (num_new_tokens, self.allocated-before)
             return answer
 
         def victim(request, *args, **kw):
@@ -57,6 +76,9 @@ class Driver:
                          id=self.rows[self.index[request.request_id]]["id"],
                          free_before=pool.get_num_free_blocks(), computed=request.num_computed_tokens,
                          emitted=request.num_output_tokens)
+            # Priority can retract an earlier allocation in this same schedule.
+            if request.request_id in self.reservations:
+                event["retracted_new_blocks"] = self.reservations[request.request_id][1]
             result = preempt(request, *args, **kw)
             event["free_after"] = pool.get_num_free_blocks()
             self.events.append(event)
@@ -66,13 +88,15 @@ class Driver:
         for obj, name, callback in ((pool, "get_new_blocks", blocks),
                                     (m, "get_computed_blocks", computed),
                                     (m, "allocate_slots", slots),
+                                    (self.s, "update_from_output", updated),
+                                    (llm.output_processor, "process_outputs", delivered),
                                     (self.s, "_preempt_request", victim)):
             hooks.callback(setattr, obj, name, getattr(obj, name))
             setattr(obj, name, callback)
 
     def sample(self, plan):
         grants = plan.num_scheduled_tokens
-        if not grants:
+        if not grants and not plan.preempted_req_ids:
             raise RuntimeError("no progress in release scheduler")
         self.calls += 1
         result, order = [], []
@@ -96,17 +120,31 @@ class Driver:
                 order.append([row["id"], count])
             script = self.graph.rows[i]["output_ids"]
             result.append([] if req.is_prefill_chunk else [script[req.num_output_tokens]])
-        end = in_range(self.now+self.fee.device_ns(pre, dec, kv))
+        if grants:
+            end = in_range(self.now+self.fee.device_ns(pre, dec, kv))
+        else:
+            # A victim was released. EngineCore still consumes an empty
+            # ModelRunnerOutput, but this round has no device charge.
+            self.empty_steps += 1
+            end = self.now
         if self.audit:
             if set(self.victims) != (plan.preempted_req_ids or set()):
                 raise RuntimeError("release victim calls disagree with the scheduler result")
             for rid in self.victims:
-                self.rows[self.index[rid]]["preemptions"] += 1
+                row = self.rows[self.index[rid]]
+                row["preemptions"] += 1
+                if rid in self.reservations:
+                    if rid in grants:
+                        raise RuntimeError("preempted allocation remained in the grant list")
+                    tokens, blocks = self.reservations[rid]
+                    self.withdrawals.append(dict(step=self.calls, id=row["id"],
+                                                 tokens=tokens, new_blocks=blocks))
             step = dict(step=self.calls, start_ns=self.now, end_ns=end, grants=order,
                         victims=[self.rows[self.index[rid]]["id"] for rid in self.victims],
                         new_blocks=self.allocated-self.before_alloc,
                         free_after_alloc=self.pool.get_num_free_blocks())
             self.victims.clear()
+            self.reservations.clear()
             if self.record_shape:
                 step["price_shape"] = [pre, dec, kv]
             self.steps.append(step)
@@ -115,6 +153,7 @@ class Driver:
 
     def drive(self, llm):
         from vllm.sampling_params import SamplingParams, RequestOutputKind
+        from vllm.v1.request import Request
         graph = self.graph
         pending = [(row["arrival_ns"], i) for i, row in enumerate(graph.rows) if not graph.parents[i]]
         heapify(pending)
@@ -130,8 +169,16 @@ class Driver:
                 params = SamplingParams(max_tokens=len(source["output_ids"]), temperature=0.,
                                         ignore_eos=True, detokenize=False,
                                         output_kind=RequestOutputKind.DELTA)
+                # A unique logical enqueue key keeps both the native priority
+                # heap and its victim comparator independent of internal IDs.
+                key = float(len(self.index)+1)
+                priority = source.get("priority", 0)
                 rid = llm.add_request(str(i), {"prompt_token_ids": source["prompt_ids"]},
-                                      params, arrival_time=at/1e9)
+                                      params, arrival_time=key, priority=priority)
+                req = self.s.requests[rid]
+                if (type(req) is not Request or req.priority != priority or req.arrival_time != key):
+                    raise RuntimeError("release frontend altered the request priority or queue key")
+                self.request_keys.append([source["id"], req.priority, req.arrival_time])
                 self.index[rid] = i
                 row = self.rows[i] = dict(id=source["id"], arrival_ns=at, submitted_ns=self.now,
                                           output_ids=[], token_ns=[])
@@ -176,12 +223,15 @@ class Driver:
                 or self.s.deferred_waiting or self.pool.get_num_free_blocks() != len(self.pool.blocks)-1):
             raise RuntimeError("release scheduler failed to drain")
         counts = dict(logical_steps=self.calls, schedule_calls=self.s.current_step-initial,
+                      empty_steps=self.empty_steps, external_charges=self.calls-self.empty_steps,
                       schedule_source="scheduler.current_step", execute_model=self.calls)
-        result = dict(rows=self.rows, audit=self.audit, spans=[], counters=counts, cold_start=True)
+        result = dict(rows=self.rows, audit=self.audit, spans=[], counters=counts, cold_start=True,
+                      queue_keys=self.request_keys)
         if self.audit:
             counts.update(new_blocks=self.allocated, get_computed_blocks=self.lookups,
+                          update_from_output=self.updates, process_outputs=self.deliveries,
                           allocation_denials=self.rejections)
-            result.update(steps=self.steps, resource_events=self.events)
+            result.update(steps=self.steps, withdrawals=self.withdrawals, resource_events=self.events)
         return result
 
 
@@ -192,7 +242,7 @@ def replay(llm, core, graph, spec, audit):
         core.model_executor.driver = driver
         hooks.callback(setattr, core.model_executor, "driver", None)
         if audit:
-            driver.observe(hooks)
+            driver.observe(hooks, llm)
         result = driver.drive(llm)
     if not core.aborts_queue.empty():
         raise RuntimeError("release abort queue not drained")

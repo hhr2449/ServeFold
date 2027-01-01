@@ -128,5 +128,5 @@ section,details{background:white;padding:20px;border:1px solid #d7e2df;border-ra
 .scroll,pre{overflow:auto}pre{font-size:13px;max-height:460px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid #e5ebe8;padding:9px;white-space:nowrap}th{background:#edf4f2;color:#274e53}tr:hover{background:#f4faf8}
 .bar{display:grid;grid-template-columns:80px auto 62px;gap:12px;align-items:center}.bar div{background:#eff3f1}.bar i{display:block;height:12px;background:#17827c}
 .ok{color:#036d59}.review{color:#a1491a}small,p{color:#445a66}
-</style><header>ServeFold　/　V29<h1>推理模拟与配置复核</h1><small>输入指纹　"""+text(
+</style><header>ServeFold　/　V30<h1>推理模拟与配置复核</h1><small>输入指纹　"""+text(
         r.get("case_sha256",r.get("input_sha256")))+"</small></header>"+body+"</html>"

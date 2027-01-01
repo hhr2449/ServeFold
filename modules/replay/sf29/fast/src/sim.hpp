@@ -20,9 +20,10 @@ struct Stats {
  size_t cursor=0;
  bool rejected=false;
  i64 initial_hits=0,reprocessed=0,redo_tokens=0;
- void end_lease(BasicReq&r){
-  redo_tokens+=max(0,min(r.c,r.peak_c)-r.entered_h);
-  r.peak_c=max(r.c,r.peak_c);
+ void end_lease(BasicReq&r,int revoked=0){
+  int computed=r.c-revoked;
+  redo_tokens+=max(0,min(computed,r.peak_c)-r.entered_h);
+  r.peak_c=max(computed,r.peak_c);
  }
  i64 steps=0,pure=0,computed=0,admit=0,evict=0,hits=0,outRest=0,now=0,done=0;
  i64 stops=0,capstops=0,generated=0,client=0;
@@ -65,6 +66,41 @@ struct Engine {
  vector<int> just_admitted;
 #endif
  deque<int> wait;
+ // One permanent key per logical arrival. A resumed request keeps its
+ // original key, even when input ordinals and release order disagree.
+ auto queue_key(int j)const{return pair{in.rows[j].priority,qs[j].entry};}
+ void enqueue(int j,bool resumed){
+  if(!cfg.by_priority){
+   if(resumed)wait.push_front(j);else wait.push_back(j);
+   return;
+  }
+  wait.push_back(j);
+  push_heap(wait.begin(),wait.end(),[this](int a,int b){return queue_key(a)>queue_key(b);});
+ }
+ void dequeue(){
+  if(!cfg.by_priority){wait.pop_front();return;}
+  pop_heap(wait.begin(),wait.end(),[this](int a,int b){return queue_key(a)>queue_key(b);});
+  wait.pop_back();
+ }
+ pair<int,int> evict_running(int& scheduled,int& room){
+  if(!cfg.by_priority){
+   int j=live.back();live.pop_back();return {j,0};
+  }
+  auto it=max_element(live.begin(),live.end(),[this](int a,int b){return queue_key(a)<queue_key(b);});
+  int j=*it,revoked=0;
+  if(it<live.begin()+scheduled){
+   // Undo the grant, not the allocations. The real KV manager has
+   // already published complete pages. Release the entire resulting lease.
+   --scheduled;
+   revoked=qs[j].grant;
+   if(record.audit)record.withdrawals.push_back({m.steps+1,j,revoked,qs[j].grant_blocks});
+   room+=revoked;
+   ++record.revoked_grants;
+   record.revoked_tokens+=revoked;
+  }
+  live.erase(it);
+  return {j,revoked};
+ }
  size_t peak_wait=0;
  using Event=pair<i64,int>;
  vector<int> by_rank;
@@ -160,7 +196,7 @@ struct Engine {
     if(cfg.registration==Conf::Online)pool.observe(j,qs);
    if constexpr(requires{pool.flushes;pool.deferred;})
     if(cfg.registration==Conf::Depth)observe_depth(j);
-   qs[j].ts=t;record.rows[j].submitted=m.now;wait.push_back(j);m.client++;
+   qs[j].ts=t;record.rows[j].submitted=m.now;qs[j].entry=++m.client;enqueue(j,false);
   }
   // A preemption round does not admit. Between drains the queue can
   // therefore only shrink, or grow until the following drain.
@@ -501,6 +537,9 @@ struct Engine {
 #endif
   vector<int> preempted;
   int nr=live.size(),s=0;
+  // The synchronous PR computes this once before scheduling. A lone
+  // eligible request can use the entire budget, even on a resumed chunk.
+  const int chunk=live.size()+wait.size()>1?cfg.chunk:INT_MAX;
   if constexpr(Group)if(front.n){
    reserve_front(preempted,pure);
    s=front.n;room-=s;dt+=40001LL*s+front.sum;
@@ -512,23 +551,24 @@ struct Engine {
   int represented=s;
   for(;s<(int)live.size()&&room;s++){
    int j=live[s];auto&r=qs[j];auto&a=in.rows[j];
-   int k=min(min(room,cfg.chunk),a.p+r.out-r.c);
+   int k=min(min(room,chunk),a.p+r.out-r.c);
    if constexpr(requires{pool.grant20(s,k);})k=pool.grant20(s,k);
 #ifdef QWEN
    k=pool.grant(a.p,r.c,a.p+r.out,room);
    if(!k){pure=false;break;}
 #endif
    while(pages(r.c+k)-pages(r.c)>pool.freeN){
-    int id=live.back();live.pop_back();
+    auto [id,revoked]=evict_running(s,room);
     if constexpr(requires{pool.decision(0,0,0);})pool.decision(m.steps,id,-1);
     if(record.audit||cfg.dump==1||cfg.dump==2||cfg.dump==3)preempted.push_back(id);
-    m.reprocessed+=qs[id].c;m.end_lease(qs[id]);
+    m.reprocessed+=qs[id].c-revoked;m.end_lease(qs[id],revoked);
     PHASE(cache);MARK(release);pool.release(qs[id],cfg.apc);PHASE(scheduler);
-    qs[id].preempt++;m.evict++;wait.push_front(id);
+    qs[id].preempt++;m.evict++;enqueue(id,true);
     pure=blocked=false;
     if(id==j)break;
    }
-   if(s>=(int)live.size())break;
+   // Self-preemption also stops the pass when later runners survive.
+   if(s>=(int)live.size()||live[s]!=j)break;
    if(!r.out||r.c!=a.p+r.out-1)pure=false;
    finishing|=(r.out+1==target(j));
    if(blocked&&r.c/P<r.eager&&(r.c+k)/P>r.c/P){
@@ -544,7 +584,7 @@ struct Engine {
    while(room&&live.size()<(size_t)cfg.batch&&!wait.empty()){
     int j=wait.front();auto&r=qs[j];auto&a=in.rows[j];
     PHASE(cache);MARK(probe);auto [h,pinned]=pool.probe(a,r);PHASE(scheduler);
-    int k=min(min(room,cfg.chunk),a.p+r.out-h*P);
+    int k=min(min(room,chunk),a.p+r.out-h*P);
 #ifdef QWEN
     k=pool.grant(a.p,h*P,a.p+r.out,room);
     if(!k)break;
@@ -579,14 +619,17 @@ struct Engine {
     r.entered_h=h*P;
     if(r.admit<0){r.admit=m.now;m.initial_hits+=h*P;}
     else m.reprocessed-=h*P;
-    wait.pop_front();live.push_back(j);
+    dequeue();live.push_back(j);
 #ifdef V8_ACCOUNT
     if constexpr(is_same_v<Memory,Pool>)just_admitted.push_back(j);
 #endif
     PHASE(cache);MARK(adopt);pool.adopt(a,r,h);MARK(advance);pool.advance(a,r,k);PHASE(scheduler);room-=k;s++;
    }
   }
-  assert(s>0);
+  if(!s){
+   if((int)live.size()==nr)throw logic_error("Fast stalled without grants or preemption");
+   ++record.empty_steps;
+  }
   m.observe(live.size(),pool.freeN);
   m.steps++;m.computed+=cfg.budget-room;m.pure+=pure;m.visits+=s;
 #ifdef LINEAGE
@@ -625,7 +668,7 @@ struct Engine {
   dt=controller->clock.mixed(s-db,cfg.budget-room-db,pkv,db,ctx);
 #endif
   WideTime elapsed=cfg.profile?cfg.profile->mixed(cfg.budget-room,db,ctx,pairs):dt;
-  if(cfg.fixed)elapsed=record.duration(pre,dec,decode_kv);
+  if(cfg.fixed)elapsed=s?record.duration(pre,dec,decode_kv):0;
   if constexpr(requires{pool.price20(*this,s,elapsed);})elapsed=pool.price20(*this,s,elapsed);
 #ifdef OBS11
   if(cfg.mode==1&&db){

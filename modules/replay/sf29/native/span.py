@@ -18,6 +18,7 @@ def install(core, runner, report, plan_interval=None):
     assert not runner.step_log and s.use_v2_model_runner
     assert len(manager.coordinator.single_type_managers) == 1
     native, schedule = core.step_fn, s.schedule
+    tracks_execution = hasattr(s, 'num_executed_steps')  # absent on e14cdc39
     price = plan_interval.price if plan_interval is not None else None
     delta = {}
     replay = deque()
@@ -98,7 +99,8 @@ def install(core, runner, report, plan_interval=None):
             runner.postprocess_sampled(torch.tensor([idx]), outputs[:,None].T,
                                        i32(n),i32(0),i32(0,n))
         s.current_step = first+n
-        s.num_executed_steps += n
+        if tracks_execution:
+            s.num_executed_steps += n
         runner._step_index += n
         replay.extend(zip(*columns))
         report(dict(start=first+1, length=n, members=list(delta), pages=need,

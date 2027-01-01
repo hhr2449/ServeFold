@@ -1,4 +1,4 @@
-"""V29 bounded decode planning. Derived from V27 Bound and V28 Trial.
+"""V30 bounded decode planning. Derived from V27 Bound and V28 Trial.
 
 Only the detached PREEMPTED gate varies. A planner belongs to one case.
 """
@@ -72,6 +72,8 @@ class DecodePlanner(Planner):
             return "empty", None
         if len(s.running) >= s.max_num_active_reqs:
             return "full", None
+        # Native order is stable until the next arrival. A new priority head
+        # may replace the denied request even without a release or a page event.
         head = s.waiting.peek_request()
         status = head.status.name
         if (status not in ("WAITING", "PREEMPTED")
@@ -100,6 +102,8 @@ class DecodePlanner(Planner):
         s = self.s
         owners = s.running
         self.stats["attempts"] += 1
+        if receipt is not None and s.waiting and s.waiting.peek_request() is not receipt[1]:
+            self.stats["denied_head_replaced"] += 1
         if s.deferred_waiting or s.kv_holding_waiting:
             return self.reject("waiting")
         if s.finished_req_ids or s.reset_preempted_req_ids or self.runner._pending_step is not None:
@@ -131,7 +135,8 @@ class DecodePlanner(Planner):
                     or len(self.group.req_to_blocks[r.request_id]) != (c + p - 1) // p):
                 return self.reject("not_steady")
             resumed += r.num_preemptions > 0
-            # Reserve the n+1st grant so every incumbent can take the splice.
+            # Reserve the n+1st grant for EVERY incumbent. On a priority
+            # allocation failure even a grant already issued can be revoked.
             need += (c + n + p) // p - (c + p - 1) // p
         gate, expiry = self._gate(free, receipt)
         if gate is None:
@@ -152,4 +157,7 @@ class DecodePlanner(Planner):
         self.stats["resumed_owner_steps"] += resumed * n
         self.mark = dict(gate=gate, page_fallback=fallback, resumed=resumed,
                          publication_limit=expiry)
+        if self.audit and s.waiting:
+            head = s.waiting.peek_request()
+            self.mark["head_key"] = [head.priority, head.arrival_time]
         return n

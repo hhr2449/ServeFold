@@ -3,6 +3,7 @@ from itertools import zip_longest
 from json import dumps
 
 from .observations import explain, fingerprint
+from ..api import effective_config, check_queue
 
 LIGHT = ('arrival_ns', 'submitted_ns', 'output_ids', 'token_ns', 'first_ns',
          'finish_ns', 'hit_tokens')
@@ -14,7 +15,7 @@ PAGES = ('new_blocks', 'free_after_alloc', 'free_after_finish')
 # End of the preceding grant precedes release and scheduling at the same ns.
 ORDER = ('end_ns', 'free_after_finish', 'output_ids', 'token_ns', 'first_ns',
          'finish_ns', 'arrival_ns', 'submitted_ns', 'step', 'start_ns',
-         'admit_ns', 'admission_hits', 'victims', 'grants', 'new_blocks', 'free_after_alloc', 'price_shape')
+         'admit_ns', 'admission_hits', 'victims', 'withdrawals', 'grants', 'new_blocks', 'free_after_alloc', 'price_shape')
 CAUSE = dict(arrival_ns='release', submitted_ns='submission',
              admission_hits='prefix_or_readmission', admit_ns='admission',
              grants='ordered_allocation', step='step_sequence', price_shape='pricing',
@@ -24,7 +25,8 @@ CAUSE = dict(arrival_ns='release', submitted_ns='submission',
              cumulative_hit_tokens='cumulative_cache', computed_tokens='work',
              new_blocks='block_allocation', free_after_alloc='capacity_after_allocation',
              free_after_finish='capacity_after_release', logical_steps='step_count',
-             decision='selection', id='request_set', victims='preemption')
+             decision='selection', id='request_set', victims='preemption',
+             withdrawals='same_schedule_retraction', queue_keys='queue_order')
 ABSENT = object()
 
 
@@ -39,7 +41,10 @@ def _instant(*times):
 def _order(event):
     t = event['at_ns']
     key = event['field']
-    return (t is None, t or 0, ORDER.index(key) if key in ORDER else len(ORDER),
+    phase = ORDER.index(key) if key in ORDER else len(ORDER)
+    if event.get('control_boundary'):
+        phase = len(ORDER)
+    return (t is None, t or 0, phase,
             event.get('step', 0), event.get('index', 0))
 
 
@@ -177,13 +182,26 @@ class _Comparison:
                 self.identity['basis'] = 'supplied_case_unstamped'
         if require_identity and self.identity['basis'] not in ('case_ids', 'case_sha256'):
             self.problems.append('need both input digests for stored comparisons')
-        for key in ('config', 'clock', 'profile'):
+        for key in ('config', 'effective_config', 'clock', 'profile'):
             if key in a and key in b and _encoded(a[key]) != _encoded(b[key]):
                 self.problems.append(key + ': different execution contracts')
         for side, obj in (('left', a), ('right', b)):
-            runtime = obj.get('native_runtime') or obj.get('release_runtime', {})
+            if obj.get('receipt_format') == 'sf29/v2':
+                for f in ('config', 'effective_config', 'clock'):
+                    if f not in obj:
+                        self.missing.append(f'{side}: missing {f}')
+            if 'effective_config' in obj:
+                declared = obj.get('config', obj['effective_config'])
+                if obj['effective_config'] != effective_config(declared):
+                    self.problems.append(f'{side}: effective config differs from declared config')
+                if case is not None and obj['effective_config'] != effective_config(case['config']):
+                    self.problems.append(f'{side}: effective config differs from input')
+            runtime = obj.get('native_runtime') or obj.get('release_runtime') or obj.get('fast_runtime', {})
             for name in ('config', 'profile'):
-                if name in runtime and name in obj and _encoded(runtime[name]) != _encoded(obj[name]):
+                if name not in runtime or name not in obj:
+                    continue
+                resolved = effective_config if name == 'config' else _encoded
+                if resolved(runtime[name]) != resolved(obj[name]):
                     self.problems.append(f'{side}: effective {name} differs from declared {name}')
         sema, semb = a.get('semantics', {}), b.get('semantics', {})
         optional = ('grants', *PAGES, 'price_shape', 'victims') if self.audit else ()
@@ -288,8 +306,14 @@ class _Comparison:
                     if step.get(f) is not None and (type(step[f]) is not int or step[f] < 0):
                         self.problems.append(f'{side}.steps[{i}].{f}: invalid integer')
                         return
+                # A priority victim can be the first running request. Removing it
+                # changes the queue even if this schedule makes no model grant.
+                control = (step.get('grants') == [] and bool(step.get('victims'))
+                           and data.get('effective_config', data.get('config', {})).get('policy') == 'priority')
                 if step.get('start_ns') is not None and step.get('end_ns') is not None:
-                    if step['start_ns'] < last_end or step['end_ns'] <= step['start_ns']:
+                    if (step['start_ns'] < last_end or step['end_ns'] < step['start_ns'] or
+                            (step['end_ns'] == step['start_ns']) != control or
+                            (control and step.get('price_shape', [0,0,0]) != [0,0,0])):
                         self.missing.append(f'{side}.steps[{i}]: inconsistent interval')
                     last_end = step['end_ns']
                 if step.get('victims') is not None:
@@ -310,7 +334,7 @@ class _Comparison:
                         else:
                             allocated[pair[0]] += pair[1]
                         ids.add(pair[0])
-                    if not ids:
+                    if not ids and not control:
                         self.missing.append(f'{side}.steps[{i}]: empty grants')
                 if step.get('step') != i:
                     self.missing.append(f'{side}.steps[{i}]: expected one-based consecutive step')
@@ -326,7 +350,7 @@ class _Comparison:
         for f in PAGES:
             counts = [sum(s.get(f) is not None for s in seq) for seq in streams]
             pages[f] = dict(left=counts[0], right=counts[1], paired=0)
-            if any(counts):
+            if any(counts) or any(r.get('receipt_format') == 'sf29/v2' for r in (self.left, self.right)):
                 for side, seq, n in zip(('left','right'), streams, counts):
                     if n != len(seq):
                         self.missing.append(f'{side}.steps.{f}: {n}/{len(seq)}')
@@ -367,7 +391,8 @@ class _Comparison:
                 if f not in seen and a[f] != b[f]:
                     when = (_instant(a.get('end_ns'), b.get('end_ns'))
                             if f == 'free_after_finish' else start)
-                    self.add('resource', f, a[f], b[f], when, step=i)
+                    self.add('resource', f, a[f], b[f], when, step=i,
+                             control_boundary=f == 'free_after_finish' and when == start)
                     seen.add(f)
             for f in ('step', 'start_ns', 'grants', 'price_shape', 'end_ns'):
                 if f in seen or f in self.skipped or a.get(f) is None or b.get(f) is None:
@@ -381,7 +406,27 @@ class _Comparison:
                     self.add('grant', f, u, v, start, step=i, index=j, lengths=[len(x), len(y)])
                 else:
                     t = _instant(a.get('end_ns'), b.get('end_ns')) if f == 'end_ns' else start
-                    self.add('step', f, x, y, t, step=i)
+                    self.add('step', f, x, y, t, step=i,
+                             control_boundary=f == 'end_ns' and t == start)
+
+    def ledger(self, field):
+        x, y = self.left.get(field), self.right.get(field)
+        if x is None or y is None:
+            if any(field in r or r.get('receipt_format') == 'sf29/v2'
+                   for r in (self.left, self.right)):
+                self.missing.append(field + ': incomplete event ledger')
+            return
+        diff = _head(x, y)
+        self.coverage[field] = [len(x), len(y)]
+        if diff:
+            i, a, b = diff
+            if field == 'withdrawals':
+                step = min(w['step'] for w in (a, b) if w is not ABSENT)
+                when = _instant(*(r['steps'][step-1]['start_ns'] for r in (self.left, self.right)
+                                  if 1 <= step <= len(r['steps'])))
+                self.add('resource', field, a, b, when, step=step, index=i)
+            else:
+                self.add('queue', field, a, b, index=i)
 
     def counts(self):
         a, b = (r.get('counters', {}) for r in (self.left, self.right))
@@ -452,8 +497,15 @@ def compare(left, right, *, case_ids=None, decisions=None, level='audit', requir
             c.coverage['request_pairs'] += 1
     if case is not None:
         explain(case, c, a, b)
+        for side, obj, rows in (('left', left, a), ('right', right, b)):
+            if ('queue_keys' in obj and rows.keys() == {r['id'] for r in case['requests']}
+                    and all(r.get('arrival_ns') is not None for r in rows.values())
+                    and not check_queue(case, obj)):
+                c.problems.append(f'{side}: unexpected enqueue order or priority')
+    c.ledger('queue_keys')
     if c.audit:
         c.steps()
+        c.ledger('withdrawals')
     c.counts()
     excluded = c.skipped if c.audit else c.skipped.union(AUDIT)
     c.metrics = {'left': _metrics(a.values(), excluded),

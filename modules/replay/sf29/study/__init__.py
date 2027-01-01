@@ -42,8 +42,9 @@ def _choices(spec):
         key, patch = item["name"], item["config"]
         if not isinstance(key, str) or not key or key in choices:
             raise ValueError("expected distinct nonempty choice names")
-        if not isinstance(patch, dict) or patch.keys() - {"pages", "budget", "max_seqs", "apc"}:
-            raise ValueError("choices may only change pages, budget, max_seqs and apc")
+        if not isinstance(patch, dict) or patch.keys() - {
+                "pages", "budget", "max_seqs", "apc", "full_isl", "long_prefill_token_threshold", "policy"}:
+            raise ValueError("unsupported capacity or scheduler setting")
         choices[key] = dict(spec["case"]["config"], **patch)
     if "frozen_from" in spec and (not isinstance(spec["frozen_from"], str)
                                  or spec["frozen_from"] not in choices):

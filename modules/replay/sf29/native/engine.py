@@ -11,7 +11,7 @@ import sys
 import time
 
 from .contract import (ROOT, COMMIT, CONFIG, MODES, check_price, config_for,
-                       context_for, in_range, validate, verify_source)
+                       context_for, identify_source, in_range, validate)
 from .plan import Planner
 from .depth import blocked_at_depth
 from .pricing import CLOCK, Linear, profile, provider_args
@@ -47,8 +47,9 @@ def depth_fallback(session):
             == group.block_size == spec.block_size
             and list(session.runner.block_tables.block_sizes) == [p]):
         return 'requires identical scheduler, prefix, cache and worker page sizes'
+    throttle = session.runtime['commit'] == COMMIT and s.local_prefill_interval != 1
     if (group.max_admission_blocks_per_request is not None or kv.watermark_blocks
-            or s.local_prefill_interval != 1 or s.connector or s.log_stats):
+            or throttle or s.connector or s.log_stats):
         return 'requires uncapped local scheduling without watermark, throttle or statistics'
     return None
 
@@ -74,7 +75,7 @@ def _build(spec, cfg):
     if pkg is None or not pkg.origin:
         raise ImportError('put the pinned vLLM PR source on PYTHONPATH before the CPU wheel')
     source = Path(pkg.origin).resolve().parents[1]
-    pins = verify_source(source)
+    commit, pins = identify_source(source)
     versions = {name: version(name) for name in VERSIONS}
     if versions != VERSIONS:
         raise NotImplementedError(f'expected CPU dependencies {VERSIONS}, found {versions}')
@@ -84,7 +85,8 @@ def _build(spec, cfg):
     from vllm.v1.worker.simulated import offline
     if not current_platform.is_cpu() or torch.version.cuda is not None:
         raise NotImplementedError('PR adapter requires CPU-only vLLM and Torch')
-    timing = dict(simulate_forward=True, timing='linear', timing_args=provider_args(spec), clock='virtual')
+    timing = dict(simulate_forward=True, timing='linear' if commit == COMMIT else 'constant',
+                  timing_args=provider_args(spec), clock='virtual')
     physical = cfg['pages'] + 1
     block = cfg['page_size']
     # Single layer, one KV head, head dimension 64, fp32 K and V.
@@ -94,9 +96,11 @@ def _build(spec, cfg):
         max_num_seqs=cfg['max_seqs'], max_num_batched_tokens=cfg['budget'],
         block_size=block, num_gpu_blocks_override=physical, kv_cache_memory_bytes=kv_bytes,
         scheduler_reserve_full_isl=cfg['full_isl'], watermark=0.0, enable_prefix_caching=cfg['apc'],
+        scheduling_policy=cfg['policy'], long_prefill_token_threshold=cfg['long_prefill_token_threshold'],
+        long_prefill_token_threshold_adaptive=False,
         enable_chunked_prefill=True, async_scheduling=False, disable_log_stats=True, simulation_config=timing)
     return offline.make_engine(args), dict(source_checks=pins, source=str(source),
-        versions=versions, commit=COMMIT, timing=timing, python=sys.version,
+        versions=versions, commit=commit, timing=timing, python=sys.version,
         model='llama-8192', kv_cache_memory_bytes=kv_bytes)
 
 
@@ -129,21 +133,30 @@ class Session:
 
     def _check_engine(self):
         from vllm.v1.worker.simulated import offline
-        from vllm.v1.worker.simulated.timing import LinearTimingProvider, VirtualClock
+        from vllm.v1.worker.simulated.timing import VirtualClock
+        if self.runtime['commit'] == COMMIT:
+            from vllm.v1.worker.simulated.timing import LinearTimingProvider as Provider
+        else:
+            from vllm.v1.worker.simulated.timing import ConstantTimingProvider as Provider
         from vllm.v1.worker.simulated.model_runner import SimulatedModelRunner
         from vllm.v1.core.sched.scheduler import Scheduler
-        from vllm.v1.core.sched.request_queue import SchedulingPolicy
+        from vllm.v1.core.sched.request_queue import FCFSRequestQueue, PriorityRequestQueue
         s = self.core.scheduler
         pool = s.kv_cache_manager.block_pool
         state = self.runner.req_states
         actual = dict(page_size=s.block_size, pages=pool.get_num_free_blocks(),
             max_seqs=s.max_num_running_reqs, budget=s.max_num_scheduled_tokens,
-            apc=pool.enable_caching, full_isl=s.scheduler_reserve_full_isl)
+            apc=pool.enable_caching, full_isl=s.scheduler_reserve_full_isl,
+            policy=s.policy.value, long_prefill_token_threshold=s.scheduler_config.long_prefill_token_threshold)
+        queue = PriorityRequestQueue if self.config['policy'] == 'priority' else FCFSRequestQueue
         provider = self.runner.timing_provider
         worker = self.core.model_executor.driver_worker.worker
         self.runtime.update(config=actual, physical_pages=len(pool.blocks), profile=self._spec.copy(),
             hash_block_size=s.hash_block_size, max_model_len=s.max_model_len,
             scheduler=type(s).__name__, policy=s.policy.value, worker=type(worker).__name__,
+            waiting=type(s.waiting).__name__, kv_holding_waiting=type(s.kv_holding_waiting).__name__,
+            long_prefill_token_threshold=actual['long_prefill_token_threshold'],
+            adaptive=s.adaptive_long_prefill_threshold,
             runner=type(self.runner).__name__, active_slots=s.max_num_active_reqs,
             worker_slots=state.max_num_reqs, worker_budget=state.max_num_batched_tokens,
             worker_context=state.max_model_len, worker_blocks=list(self.runner.block_tables.block_sizes),
@@ -155,7 +168,7 @@ class Session:
                 raise RuntimeError(f'found mixed vLLM source trees at {module}')
         if (not isinstance(s, Scheduler) or not isinstance(self.runner, SimulatedModelRunner)
                 or type(worker).__name__ != 'SimulatedWorker' or not s.use_v2_model_runner
-                or not isinstance(provider, LinearTimingProvider)
+                or not isinstance(provider, Provider)
                 or any(getattr(provider, k) != v for k, v in provider_args(self._spec).items())
                 or not isinstance(self.runner.clock, VirtualClock)
                 or offline.engine_clock(self.engine) is not self.runner.clock
@@ -163,7 +176,8 @@ class Session:
                 or actual != self.config or len(pool.blocks) != actual['pages'] + 1
                 or not pool.null_block.is_null or s.max_num_active_reqs != actual['max_seqs']
                 or not s.scheduler_config.enable_chunked_prefill or s.scheduler_config.watermark
-                or s.policy is not SchedulingPolicy.FCFS or s.max_model_len != context_for(actual)
+                or not isinstance(s.waiting, queue) or not isinstance(s.kv_holding_waiting, queue)
+                or s.adaptive_long_prefill_threshold or s.max_model_len != context_for(actual)
                 or s.hash_block_size != actual['page_size'] or pool.hash_block_size != s.hash_block_size
                 or state.max_num_reqs != actual['max_seqs'] or state.max_model_len != s.max_model_len
                 or state.max_num_batched_tokens != actual['budget']
@@ -216,7 +230,7 @@ class Session:
         start = time.perf_counter_ns()
         cpu = time.process_time_ns()
         graph = validate(case)
-        if case['config'] != self.config or self.config != self.runtime['config'] or profile(case['clock']) != self._spec:
+        if config_for(case['config']) != self.config or self.config != self.runtime['config'] or profile(case['clock']) != self._spec:
             raise ValueError('configuration or clock changed, open a matching Session')
         if mode != 'native':
             reason = depth_fallback(self)
@@ -245,6 +259,10 @@ def _execute(session,graph,mode,audit,hooks):
     s=core.scheduler
     clock=offline.engine_clock(engine)
     initial=s.current_step
+    worker_start=runner._step_index
+    modern=session.runtime['commit']==COMMIT
+    if modern:
+        executed_start=s.num_executed_steps
     planner=DepthPlanner(s,mode) if mode.endswith('_depth') else Planner(s,mode)
     price=Linear(session._spec) if session._spec!=CLOCK else None
     planner.price=price
@@ -253,9 +271,12 @@ def _execute(session,graph,mode,audit,hooks):
     allocations=Counter()
     rows=[None]*len(graph.rows)
     names={}
+    queue_keys=[]
     spans=[]
     steps=[]
     victims=[]
+    accepted={}
+    withdrawals=[]
     completed={}
     pending=[(r['arrival_ns'],i) for i,r in enumerate(graph.rows) if not graph.parents[i]]
     heapify(pending)
@@ -298,15 +319,22 @@ def _execute(session,graph,mode,audit,hooks):
         # Preserve real preemption order. The scheduler result only stores a set.
         if set(victims) != (plan.preempted_req_ids or set()):
             raise RuntimeError('scheduler preemption trace disagrees with its output')
-        for rid in victims:
-            rows[names[rid]]['preemptions']+=1
         number=len(steps)+1
+        for rid in victims:
+            row=rows[names[rid]]
+            row['preemptions']+=1
+            if rid in accepted:
+                k,blocks=accepted[rid]
+                if rid in plan.num_scheduled_tokens:
+                    raise RuntimeError('preempted allocation remained in the grant list')
+                withdrawals.append(dict(step=number,id=row['id'],tokens=k,new_blocks=blocks))
+        accepted.clear()
         steps.append(dict(step=number,start_ns=now,grants=grants,
                           new_blocks=allocations.pop(number,0),free_after_alloc=pool.get_num_free_blocks(),
                           victims=[rows[names[rid]]['id'] for rid in victims]))
-        victims.clear()
 
     def span(item):
+        accepted.clear()
         item['start']-=initial
         item['members']=[names[rid] for rid in item['members']]
         if audit:
@@ -331,20 +359,34 @@ def _execute(session,graph,mode,audit,hooks):
             if free!=pool.get_num_free_blocks():
                 raise RuntimeError('span allocation events disagree with page count')
 
+    # A priority victim may be the current owner, leaving a real scheduler
+    # step with worker cleanup but no timed execution, even with audit off.
+    preempt=s._preempt_request
+    def observe_preemption(request,*a,**kw):
+        result=preempt(request,*a,**kw)
+        victims.append(request.request_id)
+        return result
+    restore(s,'_preempt_request')
+    s._preempt_request=observe_preemption
     if audit:
-        preempt=s._preempt_request
-        def observe_preemption(request,*a,**kw):
-            result=preempt(request,*a,**kw)
-            victims.append(request.request_id)
-            return result
-        restore(s,'_preempt_request')
-        s._preempt_request=observe_preemption
+        if session.config['policy']=='priority':
+            manager=s.kv_cache_manager
+            allocate=manager.allocate_slots
+            def observe_allocation(request,num_new_tokens,*a,**kw):
+                before=counts['new_blocks']
+                result=allocate(request,num_new_tokens,*a,**kw)
+                if result is not None:
+                    accepted[request.request_id]=(num_new_tokens,counts['new_blocks']-before)
+                return result
+            restore(manager,'allocate_slots')
+            manager.allocate_slots=observe_allocation
         counts['new_blocks']=0
         watch(s.kv_cache_manager.block_pool,'get_new_blocks',allocation)
         watch(s.kv_cache_manager,'get_computed_blocks')
         watch(s,'schedule',record)
         watch(s,'update_from_output')
-        watch(runner,'_update_request_states')
+        worker_hook='_update_request_states' if modern else 'update_requests'
+        watch(runner,worker_hook)
         watch(runner,'postprocess_sampled')
         watch(runner.timing_provider,'estimate')
         watch(engine.output_processor,'process_outputs')
@@ -358,7 +400,7 @@ def _execute(session,graph,mode,audit,hooks):
         install(core,runner,span,planner)
 
     clock.horizon=math.inf
-    now=logical=last_delivery=0
+    now=logical=last_delivery=empty=retired=0
     while pending or engine.has_unfinished_requests():
         while pending and pending[0][0]<=now:
             release,i=heappop(pending)
@@ -366,9 +408,16 @@ def _execute(session,graph,mode,audit,hooks):
             params=SamplingParams(temperature=0.,ignore_eos=True,detokenize=False,
                 max_tokens=len(req['output_ids']),output_kind=RequestOutputKind.DELTA,
                 trace_decode_token_ids=req['output_ids'])
-            before=set(s.requests)
-            offline.add_token_request(engine,str(i),req['prompt_ids'],params)
-            rid,=s.requests.keys()-before
+            # offline.add_token_request renders this same input but omits
+            # both priority and arrival_time, leaving a wall-clock tie break.
+            (prompt,)=engine.renderer.render_cmpl([{'prompt_token_ids':req['prompt_ids']}])
+            rank=float(len(queue_keys)+1)
+            priority=req.get('priority',0)
+            rid=engine.add_request(str(i),prompt,params,arrival_time=rank,priority=priority)
+            actual=s.requests[rid]
+            if (actual.priority,actual.arrival_time)!=(priority,rank):
+                raise RuntimeError(f'native queue key drift at request {i}')
+            queue_keys.append([req['id'],actual.priority,actual.arrival_time])
             names[rid]=i
             rows[i]=dict(id=req['id'],arrival_ns=release,submitted_ns=now,output_ids=[],token_ns=[],
                          **(dict(computed_tokens=0,preemptions=0,admission_hits=[]) if audit else {}))
@@ -389,11 +438,22 @@ def _execute(session,graph,mode,audit,hooks):
         clock.horizon=tick+planner.until/1e9 if pending else math.inf
         chunks=engine.step()
         duration=price.duration if price else CLOCK["step_ns"]
+        cleanup_only=bool(victims) and clock.now()==tick
+        if victims:
+            if any(rid in runner.req_states.req_id_to_index for rid in victims):
+                raise RuntimeError('preempted worker row survived the scheduler step')
+            retired+=len(victims)
+            victims.clear()
+            if cleanup_only:
+                if chunks or (price and price.duration) or (audit and steps[logical]['grants']):
+                    raise RuntimeError('zero-time preemption carried a model execution')
+                duration=0
+                empty+=1
         # Only the integer delivery clock defines the supported endpoint.
         # Repeated float-second sleeps can drift by multiple ns in either direction.
         in_range(now + duration)
         elapsed=round((clock.now()-tick)*1e9)
-        if duration<=0 or elapsed!=duration:
+        if elapsed!=duration or (not duration and not cleanup_only):
             raise RuntimeError(f'PR clock at {now} ns advanced {elapsed} ns, expected {duration}')
         if audit:
             entry=steps[logical]
@@ -401,7 +461,7 @@ def _execute(session,graph,mode,audit,hooks):
             if 'free_after_finish' not in entry:
                 entry['free_after_finish']=pool.get_num_free_blocks()
             if session._spec['kind']=='linear':
-                entry['price_shape']=list(price.shape)
+                entry['price_shape']=list(price.shape) if duration else [0,0,0]
         logical+=1
         now+=duration
         for chunk in chunks:
@@ -424,9 +484,13 @@ def _execute(session,graph,mode,audit,hooks):
     clock.horizon=math.inf
     covered=sum(v['length'] for v in spans)
     assert logical==s.current_step-initial
+    executed=runner._step_index-worker_start
+    assert executed==logical-empty
+    if modern:
+        assert s.num_executed_steps-executed_start==executed
     if audit:
         assert len(steps)==logical==counts['process_outputs']==counts['schedule']+covered
-        assert counts['estimate']==counts['schedule']==counts['update_from_output']
+        assert counts['estimate']+empty==counts['schedule']==counts['update_from_output']==counts[worker_hook]
         assert not allocations and sum(t['new_blocks'] for t in steps)==counts['new_blocks']
     for i,r in enumerate(rows):
         if audit:
@@ -436,9 +500,11 @@ def _execute(session,graph,mode,audit,hooks):
             r['cumulative_hit_tokens']=sum(n for _,n in hits)
         if r['output_ids']!=graph.rows[i]['output_ids'] or r['arrival_ns']!=graph.bound(i,completed):
             raise RuntimeError(f'PR replay changed output or release for request {i}')
-    return dict(backend='pr:'+mode,version=COMMIT,clock_rule="virtual-"+session._spec["kind"],
+    return dict(backend='pr:'+mode,version=session.runtime['commit'],clock_rule="virtual-"+session._spec["kind"],
+                effective_config=session.runtime['config'].copy(),queue_keys=queue_keys,fallback=None,
                 profile=session._spec.copy(),rows=rows,
                 audit=audit,counters=dict(logical_steps=logical,schedule_calls=logical-covered,covered_steps=covered,
                               schedule_source='observed' if audit else 'logical_minus_covered',
-                              macro_steps=len(spans),**counts),spans=spans,reasons=dict(planner.reasons),
-                **(dict(steps=steps) if audit else {}))
+                              macro_steps=len(spans),empty_steps=empty,executed_steps=executed,
+                              retired_victims=retired,**counts),spans=spans,reasons=dict(planner.reasons),
+                **(dict(steps=steps,withdrawals=withdrawals) if audit else {}))

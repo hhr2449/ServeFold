@@ -1,4 +1,4 @@
-"""V27 suffix handoff on the pinned synchronous simulated worker."""
+"""V27 suffix handoff on either pinned synchronous simulated worker."""
 
 
 def install(core, runner, report, planner):
@@ -14,14 +14,20 @@ def install(core, runner, report, planner):
     offsets = {}
     replay = None
     stats = planner.stats
+    # e14cdc39 counts schedules only. a772dcc2 also counts nonempty grants.
+    counts_grants = hasattr(s, "num_executed_steps")
 
     def splice(*args, **kw):
         plan = schedule(*args, **kw)
         if not offsets:
+            if plan.preempted_req_ids:
+                stats["preempting_schedules"] += 1
+                if not plan.total_num_scheduled_tokens:
+                    stats["empty_preemption_schedules"] += 1
             return plan
         cached = plan.scheduled_cached_reqs
         # V2 puts both new and resuming requests in scheduled_new_reqs.
-        if (cached.req_ids != list(offsets)
+        if (plan.preempted_req_ids or cached.req_ids != list(offsets)
                 or any(plan.num_scheduled_tokens[rid] != 1 for rid in offsets)):
             raise RuntimeError("decode handoff lost or reordered an incumbent")
         for j, rid in enumerate(cached.req_ids):
@@ -111,7 +117,8 @@ def install(core, runner, report, planner):
             torch.zeros(width, dtype=torch.int32),
             torch.arange(0, (width + 1) * n, n, dtype=torch.int32))
         s.current_step = first + n
-        s.num_executed_steps += n
+        if counts_grants:
+            s.num_executed_steps += n
         runner._step_index += n
         report(dict(start=first + 1, length=n, members=list(offsets), pages=need,
                     events=events, postprocess=1, **planner.mark))

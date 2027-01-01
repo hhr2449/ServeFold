@@ -18,6 +18,18 @@ def fingerprint(case):
     return sha256(encoded(case)).hexdigest()
 
 
+def effective_config(config):
+    return {"policy": "fcfs", "long_prefill_token_threshold": 0, **config}
+
+
+def check_queue(case, result):
+    """Check enqueue order at the actual, possibly dependency-driven, releases."""
+    arrivals = {r["id"]: r["arrival_ns"] for r in result["rows"]}
+    ordered = sorted(case["requests"], key=lambda r: arrivals[r["id"]])
+    expected = [[r["id"], r.get("priority", 0), rank] for rank, r in enumerate(ordered, 1)]
+    return result.get("queue_keys") == expected
+
+
 def describe(result):
     """Metrics from release (including tool dependencies), in integer virtual ns."""
     rows = result["rows"]
@@ -61,7 +73,7 @@ class Runner:
 
     def _native(self, case):
         from .native.engine import Session
-        key = encoded([case.get("model","llama-8192"), case["clock"], case["config"]])
+        key = encoded([case.get("model","llama-8192"), case["clock"], effective_config(case["config"])])
         if self._session is not None and (self._key != key or self._session.closed):
             self._close_native()
         if self._session is None:
@@ -100,9 +112,20 @@ class Runner:
                 result["fallback"] = result["acceleration"]["fallback"]
         if audit and result.get("steps") and "victims" in result["steps"][0]:
             result.setdefault("semantics", {})["victims"] = "ordered"
+        # Keep the authored case byte-stable for cross-version replay. Compare
+        # runtime readback with resolved defaults before recording this contract.
+        expected = effective_config(case["config"])
+        if result["effective_config"] != expected:
+            raise RuntimeError(f"{backend}: scheduler did not apply the requested configuration")
+        if not check_queue(case, result):
+            raise RuntimeError(f"{backend}: queue keys do not match release order and priorities")
+        for record in (result, result.get("native_runtime", {}), result.get("release_runtime", {}),
+                       result.get("fast_runtime", {})):
+            if "config" in record and effective_config(record["config"]) != expected:
+                raise RuntimeError(f"{backend}: effective configuration differs from the input")
         result.update(case_sha256=case_sha, requested_backend=backend,
                       config=case["config"].copy(), clock=case["clock"].copy(),
-                      servefold_version=__version__, receipt_format="sf29/v1")
+                      servefold_version=__version__, receipt_format="sf29/v2")
         result["summary"] = describe(result)
         result["invocation"] = dict(opened_session=opened, wall_ns=perf_counter_ns()-tick,
                                     python_process_ns=process_time_ns()-cpu)

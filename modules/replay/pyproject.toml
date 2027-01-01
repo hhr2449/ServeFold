@@ -3,13 +3,14 @@ requires = ["setuptools>=67"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "servefold-v29"
-version = "0.6.0.dev29"
+name = "servefold-v30"
+version = "0.6.0.dev30"
 description = "ServeFold CPU replay, vLLM control simulation and cross-engine audits"
 requires-python = ">=3.12"
 
 [project.scripts]
 servefold29 = "sf29.cli:main"
+servefold30 = "sf29.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["sf29", "sf29.*"]

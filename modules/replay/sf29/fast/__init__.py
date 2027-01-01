@@ -7,7 +7,7 @@ from pathlib import Path
 from struct import pack
 import subprocess
 
-VERSION = "V29-fast.3"
+VERSION = "V30-fast.1"
 _LIMIT = (2**21)*10**9
 _PRICES = ("base_ns", "prefill_token_ns", "decode_token_ns", "decode_kv_ns")
 
@@ -75,7 +75,7 @@ def _encode(case, audit):
         raise NotImplementedError("Fast expects the llama-8192 profile")
     cfg = case["config"]
     sizes = ("page_size", "pages", "max_seqs", "budget")
-    _fields(cfg, {*sizes, "apc", "full_isl"})
+    _fields(cfg, {*sizes, "apc", "full_isl"}, {"policy", "long_prefill_token_threshold"})
     if any(type(cfg[k]) is not int or cfg[k] < 1 for k in sizes):
         raise ValueError("Fast configuration sizes must be positive integers")
     if any(type(v) is not bool for v in (audit, cfg["apc"], cfg["full_isl"])):
@@ -90,14 +90,25 @@ def _encode(case, audit):
         raise ValueError("expected nonempty requests and an edge list")
     prices = _price(case["clock"])
     context = min(cap*page, 65536)
+    policy = cfg.get("policy", "fcfs")
+    threshold = cfg.get("long_prefill_token_threshold", 0)
+    if policy not in ("fcfs", "priority"):
+        raise ValueError("policy must be fcfs or priority")
+    if type(threshold) is not int or not 0 <= threshold <= context:
+        raise ValueError("long_prefill_token_threshold must be an integer in [0, max_model_len]")
     base, pre, dec, kv = prices
     _time(base + pre*budget + width*(dec + kv*context))
     linear = case["clock"]["kind"] == "linear"
-    payload = bytearray(pack("<I9i4q", 0x29020000+page, len(rows), len(edges), cap, width, budget,
-                             cfg["apc"], cfg["full_isl"], audit, linear, *prices))
+    payload = bytearray(pack("<I11i4q", 0x30010000+page, len(rows), len(edges), cap, width, budget,
+                             cfg["apc"], cfg["full_isl"], policy == "priority", threshold, audit, linear, *prices))
     ids = {}
     for j, r in enumerate(rows):
-        _fields(r, {"id", "arrival_ns", "prompt_ids", "output_ids"})
+        _fields(r, {"id", "arrival_ns", "prompt_ids", "output_ids"}, {"priority"})
+        priority = r.get("priority", 0)
+        if type(priority) is not int or not -(2**31) <= priority < 2**31:
+            raise ValueError("priority must be a signed 32-bit integer")
+        if priority and policy != "priority":
+            raise ValueError("nonzero request priority requires policy=priority")
         key = r["id"]
         if type(key) not in (str, int) or key in ids:
             raise ValueError("expected distinct string or integer ids")
@@ -108,7 +119,7 @@ def _encode(case, audit):
                 raise ValueError(f"request {key!r} needs nonempty token lists in [0,8191]")
         if len(p)+len(d) > context:
             raise NotImplementedError(f"request {key!r} exceeds context or usable pool")
-        payload.extend(pack("<qii", _time(r["arrival_ns"]), len(p), len(d)))
+        payload.extend(pack("<qiii", _time(r["arrival_ns"]), len(p), len(d), priority))
         payload.extend(pack(f"<{len(p)}H", *p))
         payload.extend(pack(f"<{len(d)}H", *d))
     graph = {}
@@ -141,12 +152,16 @@ def run(case, audit=False):
     result = json.loads(child.stdout)
     if result['source_sha256'] != runtime['source_sha256']:
         raise RuntimeError('Fast binary differs from installed source. Rebuild with bash sf29/fast/build.sh')
+    for key in result["queue_keys"]:
+        key[0] = ids[key[0]]
     for row in result["rows"]:
         row["id"] = ids[row["id"]]
         _time(row["finish_ns"])
     for span in result["spans"]:
         span["members"] = [ids[j] for j in span["members"]]
     if audit:
+        for item in result["withdrawals"]:
+            item["id"] = ids[item["id"]]
         for step in result["steps"]:
             for grant in step["grants"]:
                 grant[0] = ids[grant[0]]
@@ -155,5 +170,6 @@ def run(case, audit=False):
     if profile["kind"] == "linear":
         profile.update(zip(_PRICES, prices))
     result.update(backend="fast", version=VERSION, profile=profile, clock_rule='virtual-'+profile['kind'],
+                  effective_config=result['fast_runtime']['config'],
                   binary_sha256=runtime["binary_sha256"], config=case["config"].copy())
     return result

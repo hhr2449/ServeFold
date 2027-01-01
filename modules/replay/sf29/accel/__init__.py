@@ -1,4 +1,4 @@
-"""Accelerated execution on a serial sf29.native Session."""
+"""V30 bounded decode on a serial sf29.native Session."""
 from contextlib import ExitStack
 from threading import Lock
 
@@ -17,11 +17,13 @@ def fallback_reason(sess):
     reason = depth_fallback(sess)
     if reason:
         return reason
-    from vllm.v1.core.sched.request_queue import FCFSRequestQueue
+    from vllm.v1.core.sched.request_queue import FCFSRequestQueue, PriorityRequestQueue
 
     s, runner = sess.core.scheduler, sess.runner
-    if not isinstance(s.waiting, FCFSRequestQueue) or s.defer_block_free:
-        return "requires synchronous FCFS with immediate block release"
+    queues = {"fcfs": FCFSRequestQueue, "priority": PriorityRequestQueue}
+    policy = s.policy.value
+    if policy not in queues or not isinstance(s.waiting, queues[policy]) or s.defer_block_free:
+        return "requires the native FCFS or priority queue with immediate block release"
     if runner.num_speculative_steps or runner._kv_transfers is not None or runner.step_log:
         return "requires direct trace replay without speculation, transfers or step logging"
     return None
@@ -47,12 +49,17 @@ def run(sess, case, mode, audit):
             raise RuntimeError("accelerated calls must be serial")
         hooks.callback(_ACTIVE.release)
         reason = fallback_reason(sess)
+        scheduler = sess.core.scheduler
+        actual = dict(policy=scheduler.policy.value, queue=type(scheduler.waiting).__name__,
+                      long_prefill_token_threshold=scheduler.scheduler_config.long_prefill_token_threshold,
+                      executed_step_counter=hasattr(scheduler, "num_executed_steps"))
         if reason:
             result = sess.run(case, "native", audit)
-            result["acceleration"] = dict(requested=mode, effective="native", fallback=reason)
+            result["fallback"] = reason
+            result["acceleration"] = dict(requested=mode, effective="native", fallback=reason,
+                                          control=actual)
             return result
 
-        scheduler = sess.core.scheduler
         planner = DecodePlanner(scheduler, sess.runner, mode,
                                 sess._spec.get("step_ns"), audit)
 
@@ -72,5 +79,5 @@ def run(sess, case, mode, audit):
         raise RuntimeError("an accelerated interval did not return to native execution")
     result["backend"] = "pr:" + mode
     result["acceleration"] = dict(requested=mode, effective=mode, fallback=None,
-                                  work=dict(stats))
+                                  control=actual, work=dict(stats))
     return result

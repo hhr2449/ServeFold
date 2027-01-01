@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from time import perf_counter_ns
 
-from ..native.contract import validate, context_for
+from ..native.contract import validate, context_for, config_for
 from ..native.pricing import profile
 from ._replay import replay
 
@@ -41,6 +41,8 @@ SOURCE = _source()
 import torch
 from vllm.engine.arg_utils import EngineArgs
 from vllm.platforms import current_platform
+from vllm.v1.core.sched.request_queue import FCFSRequestQueue, PriorityRequestQueue, SchedulingPolicy
+from vllm.v1.core.sched.scheduler import Scheduler
 from vllm.v1.engine.llm_engine import LLMEngine
 from vllm.v1.kv_cache_interface import FullAttentionSpec
 from vllm.v1.outputs import ModelRunnerOutput
@@ -107,6 +109,9 @@ def _build(cfg):
                       max_model_len=context_for(cfg), max_num_seqs=cfg["max_seqs"],
                       max_num_batched_tokens=cfg["budget"], block_size=cfg["page_size"],
                       num_gpu_blocks_override=cfg["pages"]+1,
+                      scheduling_policy=cfg["policy"],
+                      long_prefill_token_threshold=cfg["long_prefill_token_threshold"],
+                      long_prefill_token_threshold_adaptive=False,
                       scheduler_reserve_full_isl=cfg["full_isl"], watermark=0.0,
                       enable_prefix_caching=cfg["apc"], enable_chunked_prefill=True,
                       async_scheduling=False, disable_log_stats=True)
@@ -123,15 +128,22 @@ def _runtime(core, cfg):
     m = s.kv_cache_manager
     pool = m.block_pool
     device = core.model_executor
+    policy = SchedulingPolicy(cfg["policy"])
+    queue = PriorityRequestQueue if policy is SchedulingPolicy.PRIORITY else FCFSRequestQueue
     actual = dict(page_size=s.block_size, pages=pool.get_num_free_blocks(),
                   max_seqs=s.max_num_running_reqs, budget=s.max_num_scheduled_tokens,
+                  policy=s.policy.value,
+                  long_prefill_token_threshold=s.scheduler_config.long_prefill_token_threshold,
                   apc=pool.enable_caching, full_isl=s.scheduler_reserve_full_isl)
     if (actual != cfg or len(pool.blocks) != cfg["pages"]+1 or not pool.null_block.is_null
             or s.requests or len(pool.cached_block_hash_to_block) or pool.cached_block_hashes_by_block
             or s.max_num_active_reqs != cfg["max_seqs"] or s.scheduler_config.watermark
             or s.scheduler_config.max_num_batched_tokens != cfg["budget"]
             or not s.scheduler_config.enable_chunked_prefill or core.async_scheduling
-            or "FCFS" not in str(s.policy).upper() or s.max_model_len != context_for(cfg)
+            or type(s) is not Scheduler or s.policy is not policy
+            or s.scheduler_config.policy != policy.value or s.adaptive_long_prefill_threshold
+            or type(s.waiting) is not queue or type(s.kv_holding_waiting) is not queue
+            or s.max_model_len != context_for(cfg)
             or m.enable_caching != cfg["apc"] or (core.request_block_hasher is not None) != cfg["apc"]
             or len(m.coordinator.single_type_managers) != 1
             or s.hash_block_size != cfg["page_size"] or pool.hash_block_size != s.hash_block_size
@@ -141,6 +153,9 @@ def _runtime(core, cfg):
     return dict(config=actual, physical_pages=len(pool.blocks), hash_block_size=s.hash_block_size,
                 max_model_len=s.max_model_len, model="llama-8192", policy=str(s.policy),
                 engine=type(core).__name__, scheduler=type(s).__name__, executor=type(device).__name__,
+                queue=type(s.waiting).__name__, queue_module=type(s.waiting).__module__,
+                kv_holding_queue=type(s.kv_holding_waiting).__name__,
+                adaptive_long_prefill_threshold=s.adaptive_long_prefill_threshold,
                 source=str(SOURCE), source_checks=PINS, python=sys.executable,
                 pythonpath=os.environ["PYTHONPATH"], pid=os.getpid(),
                 versions=dict(vllm=VERSION, torch=version("torch")),
@@ -159,7 +174,7 @@ class Engine:
 
     def run(self, case, audit):
         graph = validate(case)
-        cfg = case["config"]
+        cfg = config_for(case["config"])
         if cfg["page_size"] not in (32, 64):
             raise NotImplementedError("release reference supports P32 or P64")
         spec = profile(case["clock"])
@@ -183,5 +198,6 @@ class Engine:
         runtime.update(reused_engine=reuse, cold_scheduler=True, profile=spec,
                        init_ns=perf_counter_ns()-start)
         result = replay(self.llm, core, graph, spec, audit)
-        result.update(backend="release", version=VERSION, release_runtime=runtime)
+        result.update(backend="release", version=VERSION, release_runtime=runtime,
+                      effective_config=runtime["config"].copy(), fallback=None)
         return result

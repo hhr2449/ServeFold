@@ -1,4 +1,7 @@
 {
+  "vllm/config/scheduler.py": "61485c7a1ef1c7c65339767f4b223f55de76d2ca152eb19df915c88f526be9de",
+  "vllm/engine/arg_utils.py": "623c60bb0a0f1698fc99842ffed0c4179247d33665ef5ed53ad8ade02c54feaa",
+  "vllm/v1/engine/input_processor.py": "97f66659814177d3f7b72b959f09201cbdd1794de21ec1542fe8970f18a1a2b6",
   "vllm/v1/core/block_pool.py": "c87af7ef1e2fbc1e4d092c36f52d9f7f0aed5ce98fd54ed4b2e90e7537235b02",
   "vllm/v1/core/kv_cache_coordinator.py": "efd7193391197c555ebc0c8f2b593a6c4cb5b7da2978cd57414c0b71170f5971",
   "vllm/v1/core/kv_cache_manager.py": "cdd0185bd11f301631856336818987baa3520084134de65ab4abb9ecbf714623",
