@@ -1,13 +1,13 @@
-# ServeFold V29 运行环境
+# ServeFold V30 运行环境
 
-发布物面向 Linux x86-64，实际使用 Ubuntu 24.04、glibc 2.39、Python 3.12.3（WSL）。Fast 只需兼容的运行库与 Python 标准库。解包根目录运行 `./servefold doctor` 查看两个 C++ 文件、源码和轮包是否就位。doctor 不载入大模型框架，无法替代实际启动。重新编译使用 `bash sf29/fast/build.sh`，编译后用新摘要登记二进制。打包的两个可执行文件适用于解包使用，通过 setuptools 单独安装 Python 包时需另建二进制并设置 `SF29_FAST`。
+面向 Linux x86-64 和 Python 3.12。Fast 需要 C++20 编译器、标准库及 Python。源码目录运行 `bash sf29/fast/build.sh` 生成 P32 和 P64 两份程序。若选择单独的输出目录，可通过 `SF29_FAST` 指定其中的 fast29，fast29-p64 需在同一目录。V29 二进制使用旧输入格式，请按当前源码重新编译。
 
-Fast.3 的两份预编译文件用到 GLIBC_2.34 和 GLIBCXX_3.4.32。doctor 的 available 只检查文件存在和执行权限。旧环境如出现运行库版本不符，请在目标机重编。执行 compare、corpus 或 diff 的脚本若设置 set -e，请显式处理退出码 1，再生成详情页。
+执行 `./servefold doctor` 检查源码版本、依赖和可执行文件路径。可用状态只检查文件存在和执行权限。compare、corpus、port、diff 在发现差异时会以状态 1 退出，结果文件仍可继续分析。
 
 ## 原生控制依赖
 
-- `release` 使用已装的 vLLM 0.31.0+cpu。独立子进程从轮包加载，启动核对 [10 份源文件](sf29/release/pins.json)。可用 `SF29_RELEASE_PYTHON` 指定解释器。详见 [reference](sf29/release/README.md)。
-- `native` 和四条加速路径还需要 [vLLM 模拟分支固定源码](https://github.com/vllm-project/vllm/tree/a772dcc2fc59a838d5ec3f3f56b9588aa0929d98)。本机实测使用 CPU 发行轮包的编译扩展、Torch 2.13.0+cpu、Triton 3.8.0+cpu，PR 原依赖声明不同。启动核实加载路径、包版本、配置及 [21 份关键文件](sf29/native/pins.json)。源码压缩包没有生成的 `_version` 时可能出现版本警告。没有逐项验证其他 ABI。
+- `release` 使用已装的 vLLM 0.31.0+cpu。独立子进程从轮包加载，启动核对 [14 份源文件](sf29/release/pins.json)。可用 `SF29_RELEASE_PYTHON` 指定解释器。详见 [reference](sf29/release/README.md)。
+- `native` 和四条加速路径使用同一 vLLM 模拟 PR 的 [a772dcc2](sf29/native/pins.json) 或 [e14cdc39](sf29/native/pins-e14cdc39.json) 两个源码修订，分别从独立进程加载。每个清单核对 24 项。复用 V29 的 CPU 扩展、Torch 2.13.0+cpu 和 Triton 3.8.0+cpu。两组清单不可混用。只在相应 CPU 环境内使用。
 - 只认已知的 CPU 环境。套件不含这些外部依赖、权重和原始公共负载。给定的模型描述仅用于创建控制对象。按本地环境实际目录设置以下两项，虚拟环境的 Python 路径保留原路径。
 
 ```bash

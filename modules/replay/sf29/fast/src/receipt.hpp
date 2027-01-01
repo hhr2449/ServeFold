@@ -27,6 +27,9 @@ struct Receipt {
  vector<Span> spans;
  struct Withdrawal {i64 step;int id,tokens,new_blocks;};
  vector<Withdrawal> withdrawals;
+ struct Cadence {i64 step,executed,last;bool capacity;};
+ Cadence cold;
+ vector<Cadence> after_preemption;
  i64 issued=0;
  i64 empty_steps=0,revoked_grants=0,revoked_tokens=0;
  WideTime duration(int p,int d,i64 k)const{
@@ -51,9 +54,12 @@ struct Receipt {
             int count,int p,int d,i64 k,const vector<int>& victims,bool single=false){
   if(n>1)cout<<',';
   cout<<"{\"step\":"<<n<<",\"start_ns\":"<<at<<",\"end_ns\":"<<end<<",\"grants\":[";
+  bool first=true;
   for(int i=0;i<count;++i){
    int j=live[i];
-   if(i)cout<<',';
+   if(!single&&!qs[j].grant)continue;
+   if(!first)cout<<',';
+   first=false;
    cout<<'['<<j<<','<<(single?1:qs[j].grant)<<']';
   }
   cout<<']';
@@ -92,6 +98,7 @@ struct Receipt {
  }
  template<class E> void finish(const E& e,i64 kernel_ns){
   const auto& m=e.m;
+  const auto& cfg=e.cfg;
   if(audit){
    cout<<"],\"withdrawals\":[";
    for(size_t i=0;i<withdrawals.size();++i){
@@ -100,10 +107,27 @@ struct Receipt {
     cout<<"{\"step\":"<<w.step<<",\"id\":"<<w.id<<",\"tokens\":"<<w.tokens
         <<",\"new_blocks\":"<<w.new_blocks<<'}';
    }
-   cout<<']';
+   auto state=[&](const Cadence& c,bool with_step){
+    cout<<'{';
+    if(with_step)cout<<"\"step\":"<<c.step<<',';
+    cout<<"\"prefill_capacity_bound\":"<<(c.capacity?"true":"false");
+    if(cfg.revision==0)cout<<",\"num_executed_steps\":"<<c.executed<<",\"last_prefill_step\":"<<c.last;
+    cout<<'}';
+   };
+   cout<<"],\"cadence\":{\"start\":";
+   state(cold,false);
+   cout<<",\"after_preemption\":[";
+   for(size_t i=0;i<after_preemption.size();++i){
+    if(i)cout<<',';
+    state(after_preemption[i],true);
+   }
+   cout<<"],\"end\":";
+   state(e.cadence(),false);
+   cout<<'}';
   }
-  const auto& cfg=e.cfg;
-  cout<<",\"fallback\":null,\"fast_runtime\":{\"queue\":\""<<(cfg.by_priority?"priority_heap":"fcfs_deque")
+  cout<<",\"fallback\":null,\"local_prefill_interval\":"<<cfg.local_interval()
+      <<",\"fast_runtime\":{\"target\":\""<<cfg.revisions[cfg.revision]
+      <<"\",\"queue\":\""<<(cfg.by_priority?"priority_heap":"fcfs_deque")
       <<"\",\"profile\":{";
   if(linear)cout<<"\"kind\":\"linear\",\"base_ns\":"<<base<<",\"prefill_token_ns\":"<<pre
                 <<",\"decode_token_ns\":"<<dec<<",\"decode_kv_ns\":"<<kv;
@@ -112,7 +136,7 @@ struct Receipt {
       <<",\"max_seqs\":"<<cfg.batch<<",\"budget\":"<<cfg.budget
       <<",\"apc\":"<<(cfg.apc?"true":"false")<<",\"full_isl\":"<<(cfg.reserve?"true":"false")
       <<",\"policy\":\""<<(cfg.by_priority?"priority":"fcfs")<<"\",\"long_prefill_token_threshold\":"
-      <<(cfg.chunk==INT_MAX?0:cfg.chunk)<<"}},\"queue_keys\":[";
+      <<(cfg.chunk==INT_MAX?0:cfg.chunk)<<",\"prefill_schedule_interval\":"<<cfg.interval<<"}},\"queue_keys\":[";
   vector<int> order(rows.size());
   for(int j=0;j<int(rows.size());++j)order.at(e.qs[j].entry-1)=j;
   for(int j:order){
@@ -161,6 +185,7 @@ struct Receipt {
   }
   cout<<"],\"counters\":{\"logical_steps\":"<<m.steps<<",\"schedule_calls\":"<<m.steps-m.skipped
       <<",\"empty_steps\":"<<empty_steps<<",\"executed_steps\":"<<m.steps-empty_steps
+      <<",\"held_chunks\":"<<e.held_chunks<<",\"held_heads\":"<<e.held_heads
       <<",\"revoked_grants\":"<<revoked_grants<<",\"revoked_tokens\":"<<revoked_tokens
       <<",\"covered_steps\":"<<m.skipped<<",\"macro_steps\":"<<m.jumps
       <<",\"cross_jumps\":"<<m.cross_jumps<<",\"cross_publications\":"<<m.cross_pubs

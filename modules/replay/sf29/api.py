@@ -19,15 +19,26 @@ def fingerprint(case):
 
 
 def effective_config(config):
-    return {"policy": "fcfs", "long_prefill_token_threshold": 0, **config}
+    return {"policy": "fcfs", "long_prefill_token_threshold": 0, "prefill_schedule_interval": 1, **config}
 
 
 def check_queue(case, result):
     """Check enqueue order at the actual, possibly dependency-driven, releases."""
     arrivals = {r["id"]: r["arrival_ns"] for r in result["rows"]}
-    ordered = sorted(case["requests"], key=lambda r: arrivals[r["id"]])
-    expected = [[r["id"], r.get("priority", 0), rank] for rank, r in enumerate(ordered, 1)]
-    return result.get("queue_keys") == expected
+    inputs = {r["id"]: (i, r.get("priority", 0)) for i, r in enumerate(case["requests"])}
+    keys = result.get("queue_keys", [])
+    if len(keys) != len(inputs) or arrivals.keys() != inputs.keys():
+        return False
+    previous = (-1, -1)
+    for rank, (rid, priority, key) in enumerate(keys, 1):
+        if rid not in inputs:
+            return False
+        index, expected = inputs[rid]
+        current = (arrivals[rid], index)
+        if priority != expected or key != rank or current <= previous:
+            return False
+        previous = current
+    return True
 
 
 def describe(result):
@@ -46,7 +57,8 @@ def describe(result):
 
 class Runner:
     """Context-managed, sequential. Jobs never inherit request or cache contents."""
-    def __init__(self):
+    def __init__(self, *, fast_target="a772dcc2"):
+        self.fast_target = fast_target
         self._session = None
         self._release = None
         self._key = None
@@ -99,7 +111,9 @@ class Runner:
             result = self._release.run(case, audit)
         elif backend == "fast":
             from .fast import run as execute
-            result = execute(case, audit)
+            result = execute(case, audit, target=self.fast_target)
+            if result["fast_runtime"]["target"] != self.fast_target:
+                raise RuntimeError("Fast executed a different target than requested")
         else:
             opened = self._native(case)
             if backend == "native":
@@ -117,6 +131,10 @@ class Runner:
         expected = effective_config(case["config"])
         if result["effective_config"] != expected:
             raise RuntimeError(f"{backend}: scheduler did not apply the requested configuration")
+        revision = self.fast_target if backend == "fast" else result["version"][:8]
+        interval = expected["prefill_schedule_interval"] if revision == "a772dcc2" else 1
+        if result["local_prefill_interval"] != interval:
+            raise RuntimeError(f"{backend}: local prefill cadence differs from the selected revision")
         if not check_queue(case, result):
             raise RuntimeError(f"{backend}: queue keys do not match release order and priorities")
         for record in (result, result.get("native_runtime", {}), result.get("release_runtime", {}),
@@ -178,16 +196,16 @@ class Runner:
         return optimize(spec, self.run)
 
 
-def run(case, backend="native", audit=False):
-    with Runner() as runner:
+def run(case, backend="native", audit=False, *, fast_target="a772dcc2"):
+    with Runner(fast_target=fast_target) as runner:
         return runner.run(case, backend, audit)
 
 
-def compare(case, backends=("native", "hybrid", "fast"), audit=True):
-    with Runner() as runner:
+def compare(case, backends=("native", "hybrid", "fast"), audit=True, *, fast_target="a772dcc2"):
+    with Runner(fast_target=fast_target) as runner:
         return runner.compare(case, backends, audit)
 
 
-def scan(spec):
-    with Runner() as runner:
+def scan(spec, *, fast_target="a772dcc2"):
+    with Runner(fast_target=fast_target) as runner:
         return runner.scan(spec)

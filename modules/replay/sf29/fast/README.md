@@ -20,6 +20,25 @@ result = run(case, audit=True)
 print(result["rows"][0]["admission_hits"], result["counters"])
 ```
 
+## 选择单实例的调度行为
+
+Fast 的 `target` 仅选择要模拟的调度规则，不加载对应的 vLLM。默认 `a772dcc2`，也支持 `e14cdc39` 和 `0.31.0`。一对 P32/P64 程序可处理全部目标。公共入口用 `sf29.run(case, backend="fast", audit=True, fast_target="e14cdc39")`，CLI 用 `--fast-target e14cdc39`。直接调用示例如下。
+
+```python
+from sf29.fast import run
+
+job = {**case, "config": {**case["config"], "prefill_schedule_interval": 4}}
+result = run(job, audit=True, target="a772dcc2")
+print(result["fast_runtime"]["target"], result["local_prefill_interval"])
+print(result["cadence"], result["counters"]["held_chunks"])
+```
+
+config.prefill_schedule_interval 默认为 1，Fast 接受正整数至 2^63−1。三个目标的 effective_config 都保留设定值。在单实例、无外部节流的范围，`a772dcc2` 的 local_prefill_interval 等于设定值，另两个目标始终为 1。间隔 1 下共用同一调度路径。
+
+当下一执行轮距离上次预填不足设定间隔、存在可解码请求且没有容量阻塞例外时，暂缓预填。跳过运行中的未完成分块，继续处理后面的解码。等待队首先查缓存，只剩一词可以进入且不会重启间隔，剩余更多则本轮停止准入。运行中分块获得预订就触发预填标记，随后同轮撤授也保留。无暂缓且无抢占的轮末，仍在排队的请求会使下一轮解除暂缓。
+
+审计下 cadence 记录冷起点、结束状态以及配置间隔大于 1 时各次抢占轮后的状态。只在有本地调度计数器的目标中列出 num_executed_steps 和 last_prefill_step。held_chunks 计跳过的在跑分块次数，held_heads 计因间隔停止等待准入的次数。
+
 ## 输入与执行
 
 - 单机同步调度，llama-8192 的离线给词，P32 或 P64，可用页数 1 至 2^26，最大槽数不超过 2048，预算不小于槽数且不超过 65536。单条请求的提示和全部输出之和至多 min(65536, 页长×可用页数)。大池会增加内存开销。页长由输入配置指定，二进制协议同时校验编译页长。V30 更换了内部协议，请配套重建同名的两份程序。

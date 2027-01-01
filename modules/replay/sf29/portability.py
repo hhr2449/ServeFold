@@ -33,6 +33,8 @@ def _pair(reference, trial, case):
     result = compare(reference, trial, case=case, require_identity=True)
     folded = trial["counters"].get("covered_steps")
     return dict(status=result["status"], first=result["first"], missing=result["missing"],
+                local_intervals=result["identity"]["local_prefill_interval"],
+                fast_target=trial.get("fast_runtime", {}).get("target"),
                 problems=result["problems"], coverage=result["coverage"],
                 effective=trial["backend"], fallback=trial.get("fallback"),
                 covered_steps=folded, steps=trial["counters"]["logical_steps"])
@@ -47,7 +49,8 @@ def audit(manifest):
     revisions = spec["revisions"]
     if not revisions:
         raise ValueError("no native revision specified")
-    output = dict(case_sha256=digest, revisions={}, transfers={}, agreement=True)
+    output = dict(case_sha256=digest, revisions={}, transfers={}, agreement=True,
+                  per_revision_agreement=True, native_transfer_agreement=True)
     base = next(iter(revisions))
     for revision, files in revisions.items():
         native = _read(root, files["native"])
@@ -55,7 +58,7 @@ def audit(manifest):
         if revision != base:
             transfer = _pair(_read(root, revisions[base]["native"]), native, case)
             output["transfers"][base + ".." + revision] = transfer
-            output["agreement"] &= transfer["status"] == "equal"
+            output["native_transfer_agreement"] &= transfer["status"] == "equal"
         comparisons = {}
         for method, name in files.items():
             if method == "native":
@@ -73,7 +76,21 @@ def audit(manifest):
             _validate(trial, digest, method)
             comparisons[method] = _pair(native, trial, case)
             del trial
+        if revision in spec.get("targeted", {}):
+            trial = _read(root, spec["targeted"][revision])
+            _validate(trial, digest, "fast")
+            if trial["fast_runtime"]["target"] != revision[:8]:
+                raise ValueError("targeted Fast receipt names a different revision")
+            comparisons["targeted"] = _pair(native, trial, case)
+            del trial
         output["revisions"][revision] = comparisons
         output["agreement"] &= all(x["status"] == "equal" for x in comparisons.values())
+        skip = {"release"}
+        if "targeted" in comparisons:
+            skip.add("fast")
+        output["per_revision_agreement"] &= all(
+            x["status"] == "equal" and x["local_intervals"][0] == x["local_intervals"][1]
+            for name, x in comparisons.items() if name not in skip)
         del native
+    output["agreement"] &= output["native_transfer_agreement"]
     return output

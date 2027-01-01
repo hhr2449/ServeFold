@@ -7,7 +7,8 @@ from pathlib import Path
 from struct import pack
 import subprocess
 
-VERSION = "V30-fast.1"
+VERSION = "V30-fast.2"
+TARGETS = ("a772dcc2", "e14cdc39", "0.31.0")
 _LIMIT = (2**21)*10**9
 _PRICES = ("base_ns", "prefill_token_ns", "decode_token_ns", "decode_kv_ns")
 
@@ -69,13 +70,13 @@ def _price(clock):
     return terms
 
 
-def _encode(case, audit):
+def _encode(case, audit, target):
     _fields(case, {"config", "clock", "requests"}, {"name", "model", "links"})
     if case.get("model", "llama-8192") != "llama-8192":
         raise NotImplementedError("Fast expects the llama-8192 profile")
     cfg = case["config"]
     sizes = ("page_size", "pages", "max_seqs", "budget")
-    _fields(cfg, {*sizes, "apc", "full_isl"}, {"policy", "long_prefill_token_threshold"})
+    _fields(cfg, {*sizes, "apc", "full_isl"}, {"policy", "long_prefill_token_threshold", "prefill_schedule_interval"})
     if any(type(cfg[k]) is not int or cfg[k] < 1 for k in sizes):
         raise ValueError("Fast configuration sizes must be positive integers")
     if any(type(v) is not bool for v in (audit, cfg["apc"], cfg["full_isl"])):
@@ -96,11 +97,19 @@ def _encode(case, audit):
         raise ValueError("policy must be fcfs or priority")
     if type(threshold) is not int or not 0 <= threshold <= context:
         raise ValueError("long_prefill_token_threshold must be an integer in [0, max_model_len]")
+    if target not in TARGETS:
+        raise ValueError(f"Fast target must be one of {TARGETS}")
+    interval = cfg.get("prefill_schedule_interval", 1)
+    if type(interval) is not int or interval < 1:
+        raise ValueError("prefill_schedule_interval must be a positive integer")
+    if interval >= 2**63:
+        raise NotImplementedError("Fast prefill_schedule_interval must fit int64")
     base, pre, dec, kv = prices
     _time(base + pre*budget + width*(dec + kv*context))
     linear = case["clock"]["kind"] == "linear"
-    payload = bytearray(pack("<I11i4q", 0x30010000+page, len(rows), len(edges), cap, width, budget,
-                             cfg["apc"], cfg["full_isl"], policy == "priority", threshold, audit, linear, *prices))
+    payload = bytearray(pack("<I12i5q", 0x30020000+page, len(rows), len(edges), cap, width, budget,
+                             cfg["apc"], cfg["full_isl"], policy == "priority", threshold,
+                             TARGETS.index(target), audit, linear, interval, *prices))
     ids = {}
     for j, r in enumerate(rows):
         _fields(r, {"id", "arrival_ns", "prompt_ids", "output_ids"}, {"priority"})
@@ -138,9 +147,9 @@ def _encode(case, audit):
     return payload, list(ids), prices
 
 
-def run(case, audit=False):
-    """Run one cold pool. Every virtual time is an integer nanosecond."""
-    data, ids, prices = _encode(case, audit)
+def run(case, audit=False, *, target="a772dcc2"):
+    """Run a cold pool with the specified revision's single-instance cadence."""
+    data, ids, prices = _encode(case, audit, target)
     runtime = info(case['config']['page_size'])
     if not runtime["available"]:
         raise NotImplementedError("Fast binary unavailable. From kit run bash sf29/fast/build.sh")

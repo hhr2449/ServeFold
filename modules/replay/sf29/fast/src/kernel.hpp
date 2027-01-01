@@ -372,6 +372,10 @@ struct Conf {
  int lanes=4;
  bool fixed=false;
  bool by_priority=false;
+ static constexpr array<const char*,3> revisions{"a772dcc2","e14cdc39","0.31.0"};
+ int revision=0;
+ i64 interval=1;
+ i64 local_interval()const{return revision==0?interval:1;}
  const vector<int>* priority=nullptr;
  i64 cutoff=INT64_MAX,timeout=INT64_MAX;
  enum Registration { Immediate, DAG, Online, Depth } registration=Immediate;
@@ -405,6 +409,7 @@ struct Private15;
 struct Anon15;
 struct BasicReq {
  int entry=0,grant_blocks=0;
+ bool prefill_chunk=false;
  int slot=-1,peak_c=0,entered_h=0;
  i64 ts=-1,first=-1,end=-1,admit=-1,hits=0,computed=0;
  int preempt=0,pending=0,eager=0;
@@ -521,6 +526,7 @@ struct Pool {
   int hi=min((int)a.path.size(),end/P);
   for(int j=(int)r.held.size();j<hi;j++)publish(r,a.path[j]);
   r.grant=k;r.c=end;
+  r.prefill_chunk=end<a.p+r.out;
  }
  void release(Req&r,bool apc){
   released+=r.held.size();

@@ -8,11 +8,12 @@ from ..native.plan import Planner
 
 
 class DecodePlanner(Planner):
-    def __init__(self, scheduler, runner, mode, step_ns, audit):
+    def __init__(self, scheduler, runner, mode, step_ns, audit, local_interval):
         super().__init__(scheduler, mode)
         self.runner = runner
         self.step_ns = step_ns
         self.audit = audit
+        self.local_interval = local_interval
         self.manager = scheduler.kv_cache_manager
         self.group, = self.manager.coordinator.single_type_managers
         self.allocate = self.manager.allocate_slots
@@ -66,7 +67,7 @@ class DecodePlanner(Planner):
                 limit = edge
         return limit
 
-    def _gate(self, free, receipt):
+    def _gate(self, free, receipt, held):
         s = self.s
         if not s.waiting:
             return "empty", None
@@ -82,18 +83,31 @@ class DecodePlanner(Planner):
                 or head.num_stale_output_tokens or head.num_output_placeholders):
             return None, None
         p = s.block_size
+        # Only whole-page hits in this domain. A head with exactly one
+        # position left would pass the hold, including a publish in this step.
+        if held is not None and (head.num_tokens - 1) % p:
+            return "prefill_hold", None
         deficit = (head.num_tokens + p - 1) // p - free
         reusable = (head.num_tokens - 1) // p
         if status == "WAITING":
-            return ("waiting_depth" if self._depth(head, deficit, reusable) else None), None
-        if self.mode in ("depth", "hybrid") and self._depth(head, deficit, reusable):
+            if self._depth(head, deficit, reusable):
+                return "waiting_depth", None
+        elif self.mode in ("depth", "hybrid") and self._depth(head, deficit, reusable):
             return "resume_depth", None
-        if self.mode in ("carry", "hybrid"):
+        if status == "PREEMPTED" and self.mode in ("carry", "hybrid"):
             self.stats["receipt_checks"] += 1
             if (receipt is not None and receipt[0] == s.current_step and receipt[1] is head
                     and receipt[2] == head.num_tokens and receipt[3] == free):
                 self.stats["receipt_matches"] += 1
                 return "denial", self._expiry(head, reusable)
+        if held is not None and reusable:
+            # L = hP + 1. A miss at h rules out a bypass only until the
+            # next publish. get_cached_block is a read-only single-group lookup.
+            self.stats["hold_key_reads"] += 1
+            key = head.block_hashes[reusable - 1]
+            if self.manager.block_pool.get_cached_block(key, [0]) is None:
+                edge = min(p - 1 - r.num_computed_tokens % p for r in s.running)
+                return "prefill_miss", edge
         return None, None
 
     def __call__(self):
@@ -124,6 +138,15 @@ class DecodePlanner(Planner):
             if n < 2:
                 return self.reject("arrival")
 
+        # All proposed grants are nonempty. The first open schedule must
+        # observe any admission or transition into the capacity escape.
+        held = None
+        if self.local_interval > 1 and s.waiting and not s.prefill_capacity_bound:
+            held = s.last_prefill_step + self.local_interval - s.num_executed_steps - 1
+            if held < 2:
+                return self.reject("prefill_release")
+            n = min(n, held)
+
         free = self.manager.block_pool.get_num_free_blocks()
         p = s.block_size
         need = resumed = 0
@@ -138,7 +161,7 @@ class DecodePlanner(Planner):
             # Reserve the n+1st grant for EVERY incumbent. On a priority
             # allocation failure even a grant already issued can be revoked.
             need += (c + n + p) // p - (c + p - 1) // p
-        gate, expiry = self._gate(free, receipt)
+        gate, expiry = self._gate(free, receipt, held)
         if gate is None:
             return self.reject("waiting")
         # Match V28: whole span, then same-page fallback, then publication cut.
@@ -157,6 +180,9 @@ class DecodePlanner(Planner):
         self.stats["resumed_owner_steps"] += resumed * n
         self.mark = dict(gate=gate, page_fallback=fallback, resumed=resumed,
                          publication_limit=expiry)
+        if held is not None:
+            self.mark["prefill_hold_limit"] = held
+            self.stats["held_steps"] += n
         if self.audit and s.waiting:
             head = s.waiting.peek_request()
             self.mark["head_key"] = [head.priority, head.arrival_time]

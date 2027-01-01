@@ -37,6 +37,9 @@ def arguments():
             p.add_argument("--start", type=int, default=0)
             p.add_argument("--count", type=int, required=True)
             p.add_argument("--settings", type=Path, help="copy config and clock from an existing case")
+        if command in ("run", "batch", "compare", "corpus", "reduce", "scan"):
+            p.add_argument("--fast-target", choices=("a772dcc2", "e14cdc39", "0.31.0"),
+                           default="a772dcc2", help="single-instance scheduler semantics for Fast")
         if command in ("run","batch"):
             p.add_argument("--backend", choices=BACKENDS, default="native")
             p.add_argument("--audit", action="store_true")
@@ -94,7 +97,7 @@ def execute(args):
             raise ValueError("offline diff requires two run receipts with case_sha256")
         out = compare(left, right, level=level)
         return out, dict(status=out["status"], first=out["first"]), out["status"]=="equal"
-    with Runner() as engine:
+    with Runner(fast_target=args.fast_target) as engine:
         if args.cmd == "corpus":
             from .corpus import check_corpus
             return check_corpus(engine, args.input, args.out, args.backends, not args.light, args.keep_all)

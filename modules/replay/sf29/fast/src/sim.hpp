@@ -66,6 +66,15 @@ struct Engine {
  vector<int> just_admitted;
 #endif
  deque<int> wait;
+ // Single-rank cadence counts paid steps, not scheduler calls or wall time.
+ // A cold run has no previous prefill and no capacity exception.
+ i64 last_prefill=-cfg.local_interval(),held_chunks=0,held_heads=0;
+ bool capacity_bound=false;
+ i64 executed()const{return m.steps-record.empty_steps;}
+ Receipt::Cadence cadence()const{return {m.steps,executed(),last_prefill,capacity_bound};}
+ bool within_interval(i64 candidate)const{
+  return cfg.local_interval()>1&&last_prefill>=0&&candidate-last_prefill<cfg.local_interval();
+ }
  // One permanent key per logical arrival. A resumed request keeps its
  // original key, even when input ordinals and release order disagree.
  auto queue_key(int j)const{return pair{in.rows[j].priority,qs[j].entry};}
@@ -82,17 +91,20 @@ struct Engine {
   pop_heap(wait.begin(),wait.end(),[this](int a,int b){return queue_key(a)>queue_key(b);});
   wait.pop_back();
  }
- pair<int,int> evict_running(int& scheduled,int& room){
+ pair<int,int> evict_running(int& scanned,int& room){
   if(!cfg.by_priority){
    int j=live.back();live.pop_back();return {j,0};
   }
   auto it=max_element(live.begin(),live.end(),[this](int a,int b){return queue_key(a)<queue_key(b);});
   int j=*it,revoked=0;
-  if(it<live.begin()+scheduled){
+  if(it<live.begin()+scanned){
+   --scanned;
+   // Deferred runners before the cursor never received a reservation.
+   revoked=qs[j].grant;
+  }
+  if(revoked){
    // Undo the grant, not the allocations. The real KV manager has
    // already published complete pages. Release the entire resulting lease.
-   --scheduled;
-   revoked=qs[j].grant;
    if(record.audit)record.withdrawals.push_back({m.steps+1,j,revoked,qs[j].grant_blocks});
    room+=revoked;
    ++record.revoked_grants;
@@ -358,7 +370,9 @@ struct Engine {
   for(int i=prefix;i<b;i++){
    int j=live[i];
    const auto&r=qs[j];const auto&a=in.rows[j];
-   if(!r.out||r.c!=a.p+r.out-1){++m.stop_mixed;return false;}
+   if(!r.out||r.c!=a.p+r.out-1||(cfg.local_interval()>1&&r.prefill_chunk)){
+    ++m.stop_mixed;return false;
+   }
    bound(target(j)-r.out-1,m.stop_finish);
    if(r.c/P<r.eager&&k>=(r.c/P+1)*P-r.c){
     int pub=(r.c/P+1)*P-r.c;
@@ -484,6 +498,10 @@ struct Engine {
   if constexpr(Group){if constexpr(!Dense)front.sum+=i64(k)*prefix;m.group_jump+=prefix;}
   for(int i=prefix;i<b;i++){auto &r=qs[live[i]];r.out+=k;r.c+=k;r.computed+=k;}
   m.generated+=i64(k)*b;
+  // Pure decodes cannot stamp a prefill. The first unheld step in
+  // the span refreshes the capacity exception from a constant queue.
+  if(capacity_bound||!within_interval(executed()+k))
+   capacity_bound=!wait.empty();
   m.computed+=i64(k)*b;m.now=time_after(m.now,integrate?integrated:cost(k));m.pure+=k;m.steps+=k;
   m.jumps++;m.skipped+=k;m.visits+=b;
   if(blocked)m.avoided+=k;
@@ -537,6 +555,9 @@ struct Engine {
 #endif
   vector<int> preempted;
   int nr=live.size(),s=0;
+  const bool defer=!capacity_bound&&within_interval(executed()+1)&&
+   any_of(live.begin(),live.end(),[this](int j){return !qs[j].prefill_chunk;});
+  bool carried_prefill=false;
   // The synchronous PR computes this once before scheduling. A lone
   // eligible request can use the entire budget, even on a resumed chunk.
   const int chunk=live.size()+wait.size()>1?cfg.chunk:INT_MAX;
@@ -551,6 +572,9 @@ struct Engine {
   int represented=s;
   for(;s<(int)live.size()&&room;s++){
    int j=live[s];auto&r=qs[j];auto&a=in.rows[j];
+   if(defer&&r.prefill_chunk){
+    r.grant=0;++held_chunks;continue;
+   }
    int k=min(min(room,chunk),a.p+r.out-r.c);
    if constexpr(requires{pool.grant20(s,k);})k=pool.grant20(s,k);
 #ifdef QWEN
@@ -569,6 +593,9 @@ struct Engine {
    }
    // Self-preemption also stops the pass when later runners survive.
    if(s>=(int)live.size()||live[s]!=j)break;
+   // Like Scheduler.schedule's prefill_scheduled, this latch survives
+   // a later withdrawal of the same running allocation.
+   carried_prefill|=r.prefill_chunk;
    if(!r.out||r.c!=a.p+r.out-1)pure=false;
    finishing|=(r.out+1==target(j));
    if(blocked&&r.c/P<r.eager&&(r.c+k)/P>r.c/P){
@@ -579,11 +606,14 @@ struct Engine {
    r.hit=-1;PHASE(cache);MARK(advance);pool.advance(a,r,k);PHASE(scheduler);room-=k;
   }
   if(blocked)m.avoided++;
-  if((int)live.size()==nr&&s==nr&&!blocked){
+  const bool interrupted=int(live.size())!=nr;
+  if(!interrupted&&s==nr&&!blocked){
    int prior=0,owed=0;
    while(room&&live.size()<(size_t)cfg.batch&&!wait.empty()){
     int j=wait.front();auto&r=qs[j];auto&a=in.rows[j];
     PHASE(cache);MARK(probe);auto [h,pinned]=pool.probe(a,r);PHASE(scheduler);
+    const bool needs_prefill=h*P<a.p+r.out-1;
+    if(defer&&needs_prefill){++held_heads;break;}
     int k=min(min(room,chunk),a.p+r.out-h*P);
 #ifdef QWEN
     k=pool.grant(a.p,h*P,a.p+r.out,room);
@@ -612,6 +642,7 @@ struct Engine {
     }
     if constexpr(requires{pool.allow20(*this,j,h,pinned,k,room);})
      if(!pool.allow20(*this,j,h,pinned,k,room))break;
+    carried_prefill|=needs_prefill;
     m.admit++;m.hits+=h*P;pure=false;
     if constexpr(requires{pool.decision(0,0,0);})pool.decision(m.steps,j,h);
     r.hit=h*P;r.hits+=r.hit;
@@ -626,12 +657,16 @@ struct Engine {
     PHASE(cache);MARK(adopt);pool.adopt(a,r,h);MARK(advance);pool.advance(a,r,k);PHASE(scheduler);room-=k;s++;
    }
   }
-  if(!s){
-   if((int)live.size()==nr)throw logic_error("Fast stalled without grants or preemption");
+  const bool paid=room!=cfg.budget;
+  if(!paid){
+   if(!interrupted)throw logic_error("Fast stalled without grants or preemption");
    ++record.empty_steps;
   }
   m.observe(live.size(),pool.freeN);
   m.steps++;m.computed+=cfg.budget-room;m.pure+=pure;m.visits+=s;
+  if(!interrupted&&!defer)capacity_bound=!wait.empty();
+  if(cfg.local_interval()>1&&carried_prefill)last_prefill=executed();
+  if(record.audit&&interrupted&&cfg.interval>1)record.after_preemption.push_back(cadence());
 #ifdef LINEAGE
   book.step=m.steps;
 #endif
@@ -646,7 +681,9 @@ struct Engine {
    int j=live[i];cout<<" "<<j<<",1,"<<qs[j].c+missing(i)<<",-1";
   }
   for(int i=represented;i<s;i++){
-   int j=live[i];auto&r=qs[j];int k=r.grant;r.computed+=k;
+   int j=live[i];auto&r=qs[j];int k=r.grant;
+   if(!k)continue;
+   r.computed+=k;
    if(cfg.fixed){
     // PR LinearTimingProvider classifies by context BEFORE this grant.
     if(r.c-k<in.rows[j].p)pre+=k;
@@ -668,7 +705,7 @@ struct Engine {
   dt=controller->clock.mixed(s-db,cfg.budget-room-db,pkv,db,ctx);
 #endif
   WideTime elapsed=cfg.profile?cfg.profile->mixed(cfg.budget-room,db,ctx,pairs):dt;
-  if(cfg.fixed)elapsed=s?record.duration(pre,dec,decode_kv):0;
+  if(cfg.fixed)elapsed=paid?record.duration(pre,dec,decode_kv):0;
   if constexpr(requires{pool.price20(*this,s,elapsed);})elapsed=pool.price20(*this,s,elapsed);
 #ifdef OBS11
   if(cfg.mode==1&&db){
@@ -695,7 +732,7 @@ struct Engine {
   }
   for(int i=represented;i<(int)live.size();i++){
    int j=live[i];auto &r=qs[j];auto &a=in.rows[j];
-   if(i<s&&r.c==a.p+r.out){
+   if(i<s&&r.grant&&r.c==a.p+r.out){
     if(!r.out){r.first=m.now;m.misses+=m.now-r.ts>cfg.first_limit;}
     record.rows[j].deliver(r.out,m.now);
     r.out++;m.generated++;
@@ -727,6 +764,7 @@ struct Engine {
  }
 #endif
  void run(){
+  if(record.audit)record.cold=cadence();
   while(cfg.timeout==INT64_MAX||m.now<cfg.timeout){
 #ifdef LINEAGE
    book.step=m.steps;

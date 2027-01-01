@@ -1,4 +1,6 @@
-# ServeFold 0.6.0.dev29
+# ServeFold 0.6.0.dev30
+
+V30 开发分支。先读[跨版本使用说明](PORTABILITY.md)。原有命令、环境变量和 Python 包名 sf29 保留。
 
 在 CPU 上回放同一份推理脚本，检查独立 C++ 引擎与 vLLM 原生控制的差异。模拟使用已给定的输出词，设备费用来自输入的虚拟时钟。适用于研究调度、缓存、请求到达与配置选择。没有模型前向或 GPU 性能预测。
 
@@ -7,7 +9,7 @@
 在 Linux x86-64 解包根目录使用 Python 3.12。下列入口均在本地运行。每条写文件的命令都要给一个新路径。
 
 ```bash
-sha256sum --quiet -c MANIFEST.sha256
+bash sf29/fast/build.sh
 ./servefold doctor
 ./servefold run examples/demo.json --backend fast --audit --out result.json
 ./servefold explain result.json --out result.html
@@ -43,7 +45,7 @@ compare、corpus、diff 返回 0 表示所选合同内的各项核对相等，1 
 ## 自己的数据与常驻执行
 
 - 参考 [turns.json](examples/turns.json)。时间为整数纳秒，允许范围为 0 至 2²¹ 秒之前。ID 为去重的整数或字符串。提示、输出均为非空词序列，词号 0 至 8191。两者总长不超过 min(65536, 页长乘可用页数)。可用页数不含保留空页。步预算至少为 2 且不小于槽数。父子边的延迟为 lag_ns，子请求的 arrival_ns 填 0。多父取父完成加各自延迟的最大值，同刻按输入顺序。
-- 同步 FCFS，单模型描述、单组完整注意力。四种加速要求 P32 或 P64、APC 与 full_isl 打开、无水位与外部传输等，另检查实际引擎属性。未满足条件但逐轮可执行时明示回退。部分参数三个引擎的可用范围不同，详见各端说明。大页池按容量占用宿主内存。
+- 同步 FCFS 或 priority，单模型描述、单组完整注意力。四种加速要求 P32 或 P64、APC 与 full_isl 打开、无水位与外部传输等，另检查实际引擎属性。未满足条件但逐轮可执行时明示回退。各端参数范围见分项说明。大页池按容量占用宿主内存。
 - 固定步价用 `{"kind":"step","step_ns":5000000}`。线性价用 `{"kind":"linear","base_ns":2000000,"prefill_token_ns":9850,"decode_token_ns":6000,"decode_kv_ns":2}`。计费与虚拟到达决定调度分支，真实测得的程序耗时另记。
 - `./servefold qwen trace.part --start 100 --count 32 --out job.json` 将已有的本地 JSON Lines 连续片段转换为脚本。起点从 0 数，四字段为 timestamp 秒、input_length、output_length、hash_ids。按每 16 词完整前缀键构造替身，尾部和输出补合成身份。可用 `--settings examples/demo.json` 指定另一份输入的时钟与容量，需能容纳该窗口。
 - `batch` 仅运行一个后端，`corpus` 逐案核对多个后端，共用进程及可复用的原生会话。每行一份 JSON 输入，串行运行。大批量默认只留非相等案的完整输入和报告，`--keep-all` 保留全部。输出可能含输入词号。CLI 不向外传递请求。

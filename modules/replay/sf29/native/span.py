@@ -101,6 +101,12 @@ def install(core, runner, report, plan_interval=None):
         s.current_step = first+n
         if tracks_execution:
             s.num_executed_steps += n
+        # No admission, preemption, queue change or prefill inside this
+        # interval. A release step records the unserved queue. A span of
+        # exclusively held steps preserves the previous capacity flag.
+        if (not tracks_execution or s.prefill_capacity_bound or
+                s.num_executed_steps - s.last_prefill_step >= s.local_prefill_interval):
+            s.prefill_capacity_bound = bool(s.waiting)
         runner._step_index += n
         replay.extend(zip(*columns))
         report(dict(start=first+1, length=n, members=list(delta), pages=need,

@@ -43,7 +43,8 @@ def _choices(spec):
         if not isinstance(key, str) or not key or key in choices:
             raise ValueError("expected distinct nonempty choice names")
         if not isinstance(patch, dict) or patch.keys() - {
-                "pages", "budget", "max_seqs", "apc", "full_isl", "long_prefill_token_threshold", "policy"}:
+                "pages", "budget", "max_seqs", "apc", "full_isl", "long_prefill_token_threshold",
+                "policy", "prefill_schedule_interval"}:
             raise ValueError("unsupported capacity or scheduler setting")
         choices[key] = dict(spec["case"]["config"], **patch)
     if "frozen_from" in spec and (not isinstance(spec["frozen_from"], str)

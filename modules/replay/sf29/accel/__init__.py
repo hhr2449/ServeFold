@@ -52,6 +52,7 @@ def run(sess, case, mode, audit):
         scheduler = sess.core.scheduler
         actual = dict(policy=scheduler.policy.value, queue=type(scheduler.waiting).__name__,
                       long_prefill_token_threshold=scheduler.scheduler_config.long_prefill_token_threshold,
+                      local_prefill_interval=sess.runtime["local_prefill_interval"],
                       executed_step_counter=hasattr(scheduler, "num_executed_steps"))
         if reason:
             result = sess.run(case, "native", audit)
@@ -60,8 +61,8 @@ def run(sess, case, mode, audit):
                                           control=actual)
             return result
 
-        planner = DecodePlanner(scheduler, sess.runner, mode,
-                                sess._spec.get("step_ns"), audit)
+        planner = DecodePlanner(scheduler, sess.runner, mode, sess._spec.get("step_ns"),
+                                audit, actual["local_prefill_interval"])
 
         def factory(s, name):
             if s is not scheduler or name != "events_depth":

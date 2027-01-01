@@ -2,7 +2,6 @@
 
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
-
 import os
 from pathlib import Path
 import platform
@@ -12,7 +11,6 @@ from . import __version__
 
 
 def inspect_environment():
-
     expected = {"vllm":"0.31.0+cpu","torch":"2.13.0+cpu","triton":"3.8.0+cpu"}
     packages = {}
     for name in expected:

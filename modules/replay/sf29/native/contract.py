@@ -32,14 +32,14 @@ def fields(obj, required, optional=()):
 
 
 def config_for(config):
-    fields(config, CONFIG, ('policy', 'long_prefill_token_threshold'))
-    config = {'policy': 'fcfs', 'long_prefill_token_threshold': 0, **config}
+    fields(config, CONFIG, ('policy', 'long_prefill_token_threshold', 'prefill_schedule_interval'))
+    config = {'policy': 'fcfs', 'long_prefill_token_threshold': 0, 'prefill_schedule_interval': 1, **config}
     if config['policy'] not in ('fcfs', 'priority'):
         raise ValueError('policy must be fcfs or priority')
     threshold = config['long_prefill_token_threshold']
     if type(threshold) is not int or threshold < 0:
         raise ValueError('long_prefill_token_threshold must be a non-negative integer')
-    for k in ('page_size', 'pages', 'max_seqs', 'budget'):
+    for k in ('page_size', 'pages', 'max_seqs', 'budget', 'prefill_schedule_interval'):
         if type(config[k]) is not int or config[k] < 1:
             raise ValueError(f'{k} must be a positive integer')
     if any(type(config[k]) is not bool for k in ('apc', 'full_isl')):

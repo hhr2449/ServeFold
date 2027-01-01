@@ -1,4 +1,6 @@
-# release · vLLM 0.31.0+cpu 参考路径
+# release · vLLM 0.31.0+cpu 与 0.30.0+cpu 参考路径
+
+默认固定 0.31.0+cpu。选择上一版时，在创建新会话前设置 `SF29_RELEASE_VERSION=0.30.0+cpu`，并将 `SF29_RELEASE_PYTHON` 指向装有该轮包的隔离解释器。版本与实际安装不符时拒绝执行。[0.30 的 14 个源码摘要](pins030.json) 独立核验。该版使用 skipped_waiting，回执记 skipped_queue，没有自适应阈值选项。
 
 显式选择 `release` 使用已安装的 CPU 发行轮包。每个会话在隔离子解释器运行，父进程可以同时保有模拟 PR 的环境。默认使用当前解释器，环境变量 `SF29_RELEASE_PYTHON` 可指定另一个带发行轮包的 Python 3.12。子进程只将当前安装包根放在 PYTHONPATH。启动时检查发行元数据、实际导入路径和 [14 个源码摘要](pins.json)。无需 PR 源树。使用离线配置和本地模型描述，无模型权重下载。
 
@@ -16,8 +18,10 @@ with Runner() as app:
 
 ## 策略和回执
 
+- config.prefill_schedule_interval 缺省 1，接收正整数。effective_config 记录发行版实际接收的间距。该版本仅在数据并行引擎中按步节流。本路径固定单实例，普通 EngineCore 每轮都允许预填，顶层 local_prefill_interval 始终为 1。release_runtime.prefill_gate 与 external_prefill_throttle 记录真实入口及其返回值。跨案复用时重建调度器并核查步数、容量标记与页池复位。
+- 审计时逐轮核对 Scheduler.schedule 实收的 throttle_prefills，counters.unthrottled_steps 包含零授予轮。该值只表示外部没有节流，预填仍受槽、预算和可用页约束。
 - config.policy 缺省 fcfs。选 priority 时请求可传有符号 32 位 priority，值越小越优先。原生堆按优先级与真实入队序取等待者。运行者仍按运行序推进，空间不足时 priority 选优先级数值最大、同值入队最晚的人。queue_keys 按入队顺序记录实际 Request 的 [原 ID, priority, arrival_time]。arrival_time 为从 1 起的唯一序号，释放和提交时间仍取 rows 中的原始纳秒值。
-- config.long_prefill_token_threshold 缺省 0。关闭自适应。轮初运行与等待者总数超过 1 时，正阈值才限制单个请求的授予。effective_config 来自生效对象，release_runtime 列出实际队列、调度器、阈值配置与源码校验，直接调用无回退，fallback 为 None。
+- config.long_prefill_token_threshold 缺省 0。0.31 关闭自适应，轮初运行与等待者总数超过 1 时才应用正阈值。0.30 对单人同样限额。effective_config 来自生效对象，release_runtime 列出实际队列、调度器、阈值配置与源码校验，直接调用无回退，fallback 为 None。
 - 审计顶层 withdrawals 仅记录同轮分配成功后被抢占的预订，按撤回次序提供 step、原类型 id、tokens 和 new_blocks。领页后又退回的页仍计入当轮领页总量。发生抢占却没有授予时，保留执行器和输出处理，计入 empty_steps，虚拟时间不前进，linear 形状为 [0,0,0]。external_charges 只计有授予的轮次。
 
 ## 模拟边界

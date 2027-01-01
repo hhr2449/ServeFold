@@ -26,7 +26,8 @@ CAUSE = dict(arrival_ns='release', submitted_ns='submission',
              new_blocks='block_allocation', free_after_alloc='capacity_after_allocation',
              free_after_finish='capacity_after_release', logical_steps='step_count',
              decision='selection', id='request_set', victims='preemption',
-             withdrawals='same_schedule_retraction', queue_keys='queue_order')
+             withdrawals='same_schedule_retraction', queue_keys='queue_order',
+             cadence='prefill_gate_state')
 ABSENT = object()
 
 
@@ -182,12 +183,15 @@ class _Comparison:
                 self.identity['basis'] = 'supplied_case_unstamped'
         if require_identity and self.identity['basis'] not in ('case_ids', 'case_sha256'):
             self.problems.append('need both input digests for stored comparisons')
+        local = [r.get('local_prefill_interval') for r in (a, b)]
+        self.identity['local_prefill_interval'] = local
+        self.identity['same_local_cadence'] = local[0] == local[1] if None not in local else None
         for key in ('config', 'effective_config', 'clock', 'profile'):
             if key in a and key in b and _encoded(a[key]) != _encoded(b[key]):
                 self.problems.append(key + ': different execution contracts')
         for side, obj in (('left', a), ('right', b)):
             if obj.get('receipt_format') == 'sf29/v2':
-                for f in ('config', 'effective_config', 'clock'):
+                for f in ('config', 'effective_config', 'clock', 'local_prefill_interval'):
                     if f not in obj:
                         self.missing.append(f'{side}: missing {f}')
             if 'effective_config' in obj:
@@ -428,6 +432,30 @@ class _Comparison:
             else:
                 self.add('queue', field, a, b, index=i)
 
+    def cadence(self):
+        # Gate state is meaningful only for two schedulers applying the
+        # same local hold. Older engines accept the setting but omit the gate.
+        gap = self.left.get('local_prefill_interval', 1)
+        if gap <= 1 or self.right.get('local_prefill_interval') != gap:
+            return
+        x, y = self.left.get('cadence'), self.right.get('cadence')
+        if x is None or y is None:
+            self.missing.append('cadence: missing state while the local gate is active')
+            return
+        for field in ('start', 'after_preemption', 'end'):
+            if field not in x or field not in y:
+                self.missing.append('cadence.' + field + ': missing state')
+                continue
+            if x[field] == y[field]:
+                continue
+            if field == 'after_preemption':
+                i, a, b = _head(x[field], y[field])
+                step = min(r['step'] for r in (a, b) if r is not ABSENT)
+                self.add('resource', 'cadence', a, b, step=step, phase=field, index=i)
+            else:
+                self.add('resource', 'cadence', x[field], y[field], phase=field)
+            break
+
     def counts(self):
         a, b = (r.get('counters', {}) for r in (self.left, self.right))
         self.coverage['counters'] = {'left': a, 'right': b}
@@ -506,6 +534,7 @@ def compare(left, right, *, case_ids=None, decisions=None, level='audit', requir
     if c.audit:
         c.steps()
         c.ledger('withdrawals')
+        c.cadence()
     c.counts()
     excluded = c.skipped if c.audit else c.skipped.union(AUDIT)
     c.metrics = {'left': _metrics(a.values(), excluded),

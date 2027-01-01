@@ -47,10 +47,9 @@ def depth_fallback(session):
             == group.block_size == spec.block_size
             and list(session.runner.block_tables.block_sizes) == [p]):
         return 'requires identical scheduler, prefix, cache and worker page sizes'
-    throttle = session.runtime['commit'] == COMMIT and s.local_prefill_interval != 1
     if (group.max_admission_blocks_per_request is not None or kv.watermark_blocks
-            or throttle or s.connector or s.log_stats):
-        return 'requires uncapped local scheduling without watermark, throttle or statistics'
+            or s.connector or s.log_stats or s.parallel_config.data_parallel_size != 1):
+        return 'requires uncapped single-instance scheduling without watermark, connector or statistics'
     return None
 
 
@@ -97,6 +96,7 @@ def _build(spec, cfg):
         block_size=block, num_gpu_blocks_override=physical, kv_cache_memory_bytes=kv_bytes,
         scheduler_reserve_full_isl=cfg['full_isl'], watermark=0.0, enable_prefix_caching=cfg['apc'],
         scheduling_policy=cfg['policy'], long_prefill_token_threshold=cfg['long_prefill_token_threshold'],
+        prefill_schedule_interval=cfg['prefill_schedule_interval'],
         long_prefill_token_threshold_adaptive=False,
         enable_chunked_prefill=True, async_scheduling=False, disable_log_stats=True, simulation_config=timing)
     return offline.make_engine(args), dict(source_checks=pins, source=str(source),
@@ -141,13 +141,20 @@ class Session:
         from vllm.v1.worker.simulated.model_runner import SimulatedModelRunner
         from vllm.v1.core.sched.scheduler import Scheduler
         from vllm.v1.core.sched.request_queue import FCFSRequestQueue, PriorityRequestQueue
+        from vllm.v1.engine.core import EngineCore
         s = self.core.scheduler
         pool = s.kv_cache_manager.block_pool
         state = self.runner.req_states
         actual = dict(page_size=s.block_size, pages=pool.get_num_free_blocks(),
             max_seqs=s.max_num_running_reqs, budget=s.max_num_scheduled_tokens,
             apc=pool.enable_caching, full_isl=s.scheduler_reserve_full_isl,
-            policy=s.policy.value, long_prefill_token_threshold=s.scheduler_config.long_prefill_token_threshold)
+            policy=s.policy.value, long_prefill_token_threshold=s.scheduler_config.long_prefill_token_threshold,
+            prefill_schedule_interval=s.scheduler_config.prefill_schedule_interval)
+        # In both snapshots only DP overrides the base core's no-throttle
+        # method. The earlier scheduler has no local hold of its own.
+        local_gate = hasattr(s, 'local_prefill_interval')
+        local_interval = s.local_prefill_interval if local_gate else 1
+        external_gate = type(self.core)._should_throttle_prefills is not EngineCore._should_throttle_prefills
         queue = PriorityRequestQueue if self.config['policy'] == 'priority' else FCFSRequestQueue
         provider = self.runner.timing_provider
         worker = self.core.model_executor.driver_worker.worker
@@ -156,6 +163,8 @@ class Session:
             scheduler=type(s).__name__, policy=s.policy.value, worker=type(worker).__name__,
             waiting=type(s.waiting).__name__, kv_holding_waiting=type(s.kv_holding_waiting).__name__,
             long_prefill_token_threshold=actual['long_prefill_token_threshold'],
+            local_prefill_interval=local_interval, local_prefill_gate=local_gate,
+            external_prefill_gate=external_gate, data_parallel_size=s.parallel_config.data_parallel_size,
             adaptive=s.adaptive_long_prefill_threshold,
             runner=type(self.runner).__name__, active_slots=s.max_num_active_reqs,
             worker_slots=state.max_num_reqs, worker_budget=state.max_num_batched_tokens,
@@ -177,6 +186,9 @@ class Session:
                 or not pool.null_block.is_null or s.max_num_active_reqs != actual['max_seqs']
                 or not s.scheduler_config.enable_chunked_prefill or s.scheduler_config.watermark
                 or not isinstance(s.waiting, queue) or not isinstance(s.kv_holding_waiting, queue)
+                or external_gate or s.parallel_config.data_parallel_size != 1
+                or local_gate != (self.runtime['commit'] == COMMIT)
+                or (local_gate and local_interval != actual['prefill_schedule_interval'])
                 or s.adaptive_long_prefill_threshold or s.max_model_len != context_for(actual)
                 or s.hash_block_size != actual['page_size'] or pool.hash_block_size != s.hash_block_size
                 or state.max_num_reqs != actual['max_seqs'] or state.max_model_len != s.max_model_len
@@ -202,7 +214,8 @@ class Session:
         s = self.core.scheduler
         pool = s.kv_cache_manager.block_pool
         if (self.engine.has_unfinished_requests() or s.running or s.requests or s.waiting
-                or s.deferred_waiting or s.kv_holding_waiting or self.runner._pending_step is not None
+                or s.deferred_waiting or s.kv_holding_waiting or s._inflight_prefills
+                or self.runner._pending_step is not None
                 or pool.get_num_free_blocks() != self.config['pages']):
             raise RuntimeError('native job did not release all requests and KV pages')
         if self.runner.req_states.req_id_to_index.keys() - s.finished_req_ids:
@@ -210,7 +223,8 @@ class Session:
 
     def _cold_start(self):
         self._drained()
-        pool = self.core.scheduler.kv_cache_manager.block_pool
+        s = self.core.scheduler
+        pool = s.kv_cache_manager.block_pool
         if self.completed:
             if self.config['apc'] and not self.engine.reset_prefix_cache():
                 raise RuntimeError('native prefix reset failed')
@@ -219,8 +233,21 @@ class Session:
             self.runner.clock._now = 0.0
             self.runner._stage_free_at[0] = 0.0
             self.runner._last_output = None
+            # Reset the same fields as Scheduler.__init__, only after drain.
+            # Do not discard finished_req_ids or rewind physical schedule IDs.
+            s.prefill_capacity_bound = False
+            if self.runtime['local_prefill_gate']:
+                s.num_executed_steps = 0
+                s.last_prefill_step = -s.local_prefill_interval
         if len(pool.cached_block_hash_to_block) or pool.cached_block_hashes_by_block:
             raise RuntimeError('prefix entries survived the job boundary')
+
+    def _cadence(self):
+        s = self.core.scheduler
+        state = dict(prefill_capacity_bound=s.prefill_capacity_bound)
+        if self.runtime['local_prefill_gate']:
+            state.update(num_executed_steps=s.num_executed_steps, last_prefill_step=s.last_prefill_step)
+        return state
 
     def run(self, case, mode='native', audit=False):
         if self.closed:
@@ -277,6 +304,8 @@ def _execute(session,graph,mode,audit,hooks):
     victims=[]
     accepted={}
     withdrawals=[]
+    if audit:
+        cadence=dict(start=session._cadence(),after_preemption=[])
     completed={}
     pending=[(r['arrival_ns'],i) for i,r in enumerate(graph.rows) if not graph.parents[i]]
     heapify(pending)
@@ -320,6 +349,8 @@ def _execute(session,graph,mode,audit,hooks):
         if set(victims) != (plan.preempted_req_ids or set()):
             raise RuntimeError('scheduler preemption trace disagrees with its output')
         number=len(steps)+1
+        if victims and session.config['prefill_schedule_interval']>1:
+            cadence['after_preemption'].append(dict(step=number,**session._cadence()))
         for rid in victims:
             row=rows[names[rid]]
             row['preemptions']+=1
@@ -400,7 +431,7 @@ def _execute(session,graph,mode,audit,hooks):
         install(core,runner,span,planner)
 
     clock.horizon=math.inf
-    now=logical=last_delivery=empty=retired=0
+    now=logical=empty=retired=0
     while pending or engine.has_unfinished_requests():
         while pending and pending[0][0]<=now:
             release,i=heappop(pending)
@@ -438,14 +469,20 @@ def _execute(session,graph,mode,audit,hooks):
         clock.horizon=tick+planner.until/1e9 if pending else math.inf
         chunks=engine.step()
         duration=price.duration if price else CLOCK["step_ns"]
-        cleanup_only=bool(victims) and clock.now()==tick
+        # The worker counts only nonempty grants. A bounded decode span
+        # advances this counter up front and delivers one round at a time.
+        executed_round=runner._step_index-worker_start > logical-empty
+        if not executed_round and not victims:
+            raise RuntimeError(f'stalled PR at step {logical+1}: no grant or preemption')
+        if audit and executed_round != bool(steps[logical]['grants']):
+            raise RuntimeError('worker execution disagrees with the grant list')
         if victims:
             if any(rid in runner.req_states.req_id_to_index for rid in victims):
                 raise RuntimeError('preempted worker row survived the scheduler step')
             retired+=len(victims)
             victims.clear()
-            if cleanup_only:
-                if chunks or (price and price.duration) or (audit and steps[logical]['grants']):
+            if not executed_round:
+                if chunks or (price and price.duration):
                     raise RuntimeError('zero-time preemption carried a model execution')
                 duration=0
                 empty+=1
@@ -453,7 +490,7 @@ def _execute(session,graph,mode,audit,hooks):
         # Repeated float-second sleeps can drift by multiple ns in either direction.
         in_range(now + duration)
         elapsed=round((clock.now()-tick)*1e9)
-        if elapsed!=duration or (not duration and not cleanup_only):
+        if elapsed!=duration or (not duration and executed_round):
             raise RuntimeError(f'PR clock at {now} ns advanced {elapsed} ns, expected {duration}')
         if audit:
             entry=steps[logical]
@@ -468,8 +505,6 @@ def _execute(session,graph,mode,audit,hooks):
             i=int(chunk.request_id)
             row=rows[i]
             ids=chunk.outputs[0].token_ids
-            if ids:
-                last_delivery=logical
             row['output_ids'].extend(ids)
             row['token_ns'].extend([now]*len(ids))
             if chunk.finished:
@@ -479,8 +514,6 @@ def _execute(session,graph,mode,audit,hooks):
                     graph.remaining[j]-=1
                     if not graph.remaining[j]:
                         heappush(pending,(in_range(graph.bound(j,completed)),j))
-        if logical-last_delivery>65536:
-            raise RuntimeError('stalled PR: no output after 65536 active steps')
     clock.horizon=math.inf
     covered=sum(v['length'] for v in spans)
     assert logical==s.current_step-initial
@@ -489,6 +522,7 @@ def _execute(session,graph,mode,audit,hooks):
     if modern:
         assert s.num_executed_steps-executed_start==executed
     if audit:
+        cadence['end']=session._cadence()
         assert len(steps)==logical==counts['process_outputs']==counts['schedule']+covered
         assert counts['estimate']+empty==counts['schedule']==counts['update_from_output']==counts[worker_hook]
         assert not allocations and sum(t['new_blocks'] for t in steps)==counts['new_blocks']
@@ -502,9 +536,10 @@ def _execute(session,graph,mode,audit,hooks):
             raise RuntimeError(f'PR replay changed output or release for request {i}')
     return dict(backend='pr:'+mode,version=session.runtime['commit'],clock_rule="virtual-"+session._spec["kind"],
                 effective_config=session.runtime['config'].copy(),queue_keys=queue_keys,fallback=None,
+                local_prefill_interval=session.runtime['local_prefill_interval'],
                 profile=session._spec.copy(),rows=rows,
                 audit=audit,counters=dict(logical_steps=logical,schedule_calls=logical-covered,covered_steps=covered,
                               schedule_source='observed' if audit else 'logical_minus_covered',
                               macro_steps=len(spans),empty_steps=empty,executed_steps=executed,
                               retired_victims=retired,**counts),spans=spans,reasons=dict(planner.reasons),
-                **(dict(steps=steps,withdrawals=withdrawals) if audit else {}))
+                **(dict(steps=steps,withdrawals=withdrawals,cadence=cadence) if audit else {}))

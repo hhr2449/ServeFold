@@ -39,7 +39,7 @@ struct CrossPool:Pool{
 };
 
 Input input(Conf& cfg,Receipt& record){
- if(take<u32>()!=0x30010000u+P)throw invalid_argument("Fast protocol mismatch");
+ if(take<u32>()!=0x30020000u+P)throw invalid_argument("Fast protocol mismatch");
  const auto n=take<int>(),edges=take<int>();
  cfg.cap=take<int>();
  cfg.batch=take<int>();
@@ -49,18 +49,21 @@ Input input(Conf& cfg,Receipt& record){
  cfg.by_priority=take<int>();
  int threshold=take<int>();
  if(threshold)cfg.chunk=threshold;
+ cfg.revision=take<int>();
  cfg.rate=1;
  cfg.fixed=true;
  cfg.cross=true;
  cfg.mode=26; // Enable Engine's phase-ordered publication path.
  record.audit=take<int>();
  record.linear=take<int>();
+ cfg.interval=take<i64>();
  record.base=take<i64>();
  record.pre=take<i64>();
  record.dec=take<i64>();
  record.kv=take<i64>();
  if(n<=0||edges<0||cfg.cap<1||cfg.batch<1||cfg.batch>MaxBatch||cfg.budget<cfg.batch||
-    cfg.budget>65536||record.base<=0||min({record.pre,record.dec,record.kv})<0)
+    cfg.budget>65536||record.base<=0||min({record.pre,record.dec,record.kv})<0||
+    unsigned(cfg.revision)>=Conf::revisions.size()||cfg.interval<1)
   throw invalid_argument("invalid Fast header");
  Input in;
  in.size.push_back(n);

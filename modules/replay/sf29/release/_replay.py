@@ -24,6 +24,7 @@ class Driver:
         self.withdrawals = []
         self.now = self.calls = self.empty_steps = 0
         self.updates = self.deliveries = 0
+        self.unthrottled = 0
         self.pool = scheduler.kv_cache_manager.block_pool
         self.allocated = self.lookups = self.rejections = 0
 
@@ -35,8 +36,15 @@ class Driver:
         lookup = m.get_computed_blocks
         reserve = m.allocate_slots
         preempt = self.s._preempt_request
+        schedule = self.s.schedule
         update = self.s.update_from_output
         deliver = llm.output_processor.process_outputs
+
+        def scheduled(throttle_prefills):
+            if throttle_prefills:
+                raise RuntimeError("single-instance release received an external prefill throttle")
+            self.unthrottled += 1
+            return schedule(throttle_prefills)
 
         def updated(*args, **kw):
             answer = update(*args, **kw)
@@ -88,6 +96,7 @@ class Driver:
         for obj, name, callback in ((pool, "get_new_blocks", blocks),
                                     (m, "get_computed_blocks", computed),
                                     (m, "allocate_slots", slots),
+                                    (self.s, "schedule", scheduled),
                                     (self.s, "update_from_output", updated),
                                     (llm.output_processor, "process_outputs", delivered),
                                     (self.s, "_preempt_request", victim)):
@@ -96,6 +105,8 @@ class Driver:
 
     def sample(self, plan):
         grants = plan.num_scheduled_tokens
+        # Preemption and chunked prefill can progress without emitting tokens.
+        # A single request's context length does not bound the whole queue.
         if not grants and not plan.preempted_req_ids:
             raise RuntimeError("no progress in release scheduler")
         self.calls += 1
@@ -158,7 +169,6 @@ class Driver:
         pending = [(row["arrival_ns"], i) for i, row in enumerate(graph.rows) if not graph.parents[i]]
         heapify(pending)
         completed = {}
-        last_delivery = 0
         initial = self.s.current_step
         while pending or llm.has_unfinished_requests():
             if not llm.has_unfinished_requests():
@@ -195,8 +205,6 @@ class Driver:
                 i = int(chunk.request_id)
                 row = self.rows[i]
                 ids = chunk.outputs[0].token_ids
-                if ids:
-                    last_delivery = self.calls
                 row["output_ids"].extend(ids)
                 row["token_ns"].extend([self.now]*len(ids))
                 if chunk.finished:
@@ -207,8 +215,6 @@ class Driver:
                         graph.remaining[child] -= 1
                         if not graph.remaining[child]:
                             heappush(pending, (in_range(graph.bound(child, completed)), child))
-            if self.calls-last_delivery > 65536:
-                raise RuntimeError("stalled release scheduler")
         for i, row in enumerate(self.rows):
             if (row["output_ids"] != graph.rows[i]["output_ids"]
                     or row["arrival_ns"] != graph.bound(i, completed) or i not in completed):
@@ -219,8 +225,8 @@ class Driver:
                         or any(value < 0 for _, value in hits)):
                     raise RuntimeError(f"incomplete release admission history at request {i}")
                 row["cumulative_hit_tokens"] = sum(value for _, value in hits)
-        if (self.s.requests or self.s.running or self.s.waiting or self.s.kv_holding_waiting
-                or self.s.deferred_waiting or self.pool.get_num_free_blocks() != len(self.pool.blocks)-1):
+        if (self.s.requests or self.s.get_request_counts() != (0, 0)
+                or self.pool.get_num_free_blocks() != len(self.pool.blocks)-1):
             raise RuntimeError("release scheduler failed to drain")
         counts = dict(logical_steps=self.calls, schedule_calls=self.s.current_step-initial,
                       empty_steps=self.empty_steps, external_charges=self.calls-self.empty_steps,
@@ -228,7 +234,10 @@ class Driver:
         result = dict(rows=self.rows, audit=self.audit, spans=[], counters=counts, cold_start=True,
                       queue_keys=self.request_keys)
         if self.audit:
-            counts.update(new_blocks=self.allocated, get_computed_blocks=self.lookups,
+            if self.unthrottled != self.calls:
+                raise RuntimeError("incomplete release prefill throttle trace")
+            counts.update(unthrottled_steps=self.unthrottled,
+                          new_blocks=self.allocated, get_computed_blocks=self.lookups,
                           update_from_output=self.updates, process_outputs=self.deliveries,
                           allocation_denials=self.rejections)
             result.update(steps=self.steps, withdrawals=self.withdrawals, resource_events=self.events)

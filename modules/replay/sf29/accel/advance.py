@@ -119,6 +119,11 @@ def install(core, runner, report, planner):
         s.current_step = first + n
         if counts_grants:
             s.num_executed_steps += n
+        # With local gating and a waiting head we either stay held (false)
+        # or stay capacity-bound (true). The transition runs natively.
+        # Without waiters the flag is always false after a pure decode step.
+        if planner.local_interval == 1 or not s.waiting:
+            s.prefill_capacity_bound = bool(s.waiting)
         runner._step_index += n
         report(dict(start=first + 1, length=n, members=list(offsets), pages=need,
                     events=events, postprocess=1, **planner.mark))
