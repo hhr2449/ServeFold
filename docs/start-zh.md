@@ -1,5 +1,26 @@
 # ServeFold 快速上手
 
+## 0.7.0 第一次使用
+
+从 [GitHub Release](https://github.com/hhr2449/ServeFold/releases/tag/v0.7.0) 下载 ServeFold.pyz。在 Linux x86-64 或 WSL 的 Linux 文件系统、Python 3.12+、venv 和兼容的系统运行库下，在新目录运行。详细步骤见[安装与搬移](install31.md)。
+
+~~~bash
+python3 -I -B ServeFold.pyz --check
+python3 -I -B ServeFold.pyz ./sf
+export PATH="$PWD/sf/bin:$PATH"
+servefold doctor
+servefold example upgrade --out solo.json
+servefold audit upgrade solo.json --from 0.30.0 --to 0.31.0 --ttft-ms 7 --out upgrade-report
+~~~
+
+打开 `upgrade-report/report.html`。输入只有一名请求，提示词 12 个，长预填上限 4，虚拟每轮 5 ms。0.30.0 的调度规则分三轮，0.31.0 首轮就给满 12 个位置。在 7 ms 时限下，首词由超时变为达标。此命令只需内置 Fast。需要核实与真实控制是否一致时，按[升级说明](upgrade31.md)分别指定两个版本的 CPU 环境，并加 `--verify both`。
+
+用 `servefold example fast --out job.json` 取一份示例，再用 `servefold audit run job.json --backend fast --audit --out result.json` 和 `servefold audit explain result.json --out result.html` 查看请求和缓存。安装后的 `sf/bin/python` 同时提供 servefold 和 sf29 两个 Python 模块。
+
+[工作流与兼容范围](support31.md) · [输入转换](bridge31.md) · [价格变化](history31.md) · [多候选与复核](study24.md) · [联合控制模型](live24.md) · [实验条件](validation31.md)
+
+## 原有服务研究工作流
+
 动态请求图使用 [live24](live24.md)。比较多个部署时，先看[选型与复核](study24.md)和[动态模型的适用范围](support24.md)。若已知逐词输出，需要比较两个引擎版本，运行 `servefold catalog` 查看 `audit` 下的脚本重放命令。下方从 J1 副本池开始，演示如何查到一次改派影响了哪位请求。
 
 ServeFold 在 CPU 上模拟大模型推理服务。给定请求到达、输入输出长度、调度策略和耗时模型，可以逐人查看缓存命中、排队、首词与完成时间。建议先复现一个具体问题，改派一名请求之后，还有哪些人会受影响？

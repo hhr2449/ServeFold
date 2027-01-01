@@ -1,6 +1,6 @@
-# ServeFold 0.6.0.dev30
+# ServeFold 0.7.0 回放模块
 
-V30 开发分支。先读[跨版本使用说明](PORTABILITY.md)。原有命令、环境变量和 Python 包名 sf29 保留。
+以下命令从 modules/replay 目录执行。统一安装版使用 `servefold audit` 前缀，参见[用户入口](../../README.md)与[跨版本使用说明](PORTABILITY.md)。原有环境变量和 Python 包名 sf29 保留。
 
 在 CPU 上回放同一份推理脚本，检查独立 C++ 引擎与 vLLM 原生控制的差异。模拟使用已给定的输出词，设备费用来自输入的虚拟时钟。适用于研究调度、缓存、请求到达与配置选择。没有模型前向或 GPU 性能预测。
 

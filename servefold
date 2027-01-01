@@ -109,6 +109,7 @@ def main():
         raise SystemExit(dispatch(sys.argv[1:], PLATFORM))
     if len(sys.argv)>1 and sys.argv[1] in PLATFORM:
         from importlib import import_module
+        sys.argv[0] = 'servefold ' + sys.argv[1]
         module = import_module(PLATFORM[sys.argv[1]][0])
         if sys.argv[1] in ('j1','j2','live24','batch24'):
             p = argparse.ArgumentParser(prog='servefold '+sys.argv[1], description=module.__doc__, allow_abbrev=False)

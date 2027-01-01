@@ -5,6 +5,7 @@ import json
 from time import perf_counter_ns
 
 from .api import encoded
+from .diff.report import scheduler_target
 
 
 def check_corpus(engine, source, destination, backends, audit, keep_all):
@@ -30,6 +31,7 @@ def check_corpus(engine, source, destination, backends, audit, keep_all):
                        compare_ns=elapsed, runs={})
             for name, receipt in report["results"].items():
                 row["runs"][name] = dict(backend=receipt["backend"], invocation=receipt["invocation"],
+                                         version=receipt["version"], target=scheduler_target(receipt),
                                          summary=receipt["summary"], fallback=receipt.get("fallback"),
                                          calls=receipt["counters"]["schedule_calls"])
             if keep_all or any(status != "equal" for status in statuses.values()):

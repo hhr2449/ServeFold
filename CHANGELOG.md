@@ -1,5 +1,15 @@
 # Changes
 
+## 0.7.0 · Unified CPU replay and service workflows
+
+- Access scripted replay from the root with `servefold audit`. Existing run, compare and replay retain their original input formats.
+- Bring the replica, P/D, dynamic graph, batch and deployment workflows into the same source and offline package.
+- Compare two scheduler revisions on a single workload, inspect first differences, and request isolated verification with matching native control.
+- Bind Fast scans to the selected scheduler. A candidate checked against an incompatible revision cannot establish a verified optimum.
+- Include input conversion with explicit equivalence limits, offline repricing, schedule interval analysis and a collection of editable examples.
+- Include release checks, source manifests and a Linux x86-64 installer. Adopt Apache-2.0 for original project software and documentation. See [NOTICE](NOTICE) for inputs.
+
+
 ## V29 · CPU replay development branch
 
 * Added [standalone replay](docs/replay-v29.md) with a C++ Fast engine, a pinned vLLM simulation backend and an isolated CPU wheel reference.

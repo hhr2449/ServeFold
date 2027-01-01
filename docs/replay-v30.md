@@ -1,6 +1,6 @@
-# ServeFold V30 CPU replay
+# ServeFold CPU replay from Git
 
-Start in [modules/replay](../modules/replay) on Linux x86-64 with Python 3.12. The launcher at repository root is for V22. This checkout builds module version 0.6.0.dev30 and retains the sf29 package name. Fast needs a C++20 compiler and GNU coreutils when building from Git.
+Start in [modules/replay](../modules/replay) on Linux x86-64 with Python 3.12. The 0.7.0 distribution retains the sf29 package name. Fast needs a C++20 compiler and GNU coreutils when building from Git. The commands below use the replay launcher. To use the unified launcher from the repository root, prefix them with `./servefold audit` instead of `./servefold` and adjust the example paths. The installed command is `servefold audit`.
 
 ~~~bash
 cd modules/replay

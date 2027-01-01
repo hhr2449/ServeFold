@@ -1,4 +1,4 @@
-"""Install or check the offline ServeFold development bundle. No pip or network."""
+"""Install or check the offline ServeFold bundle. No pip or network."""
 import argparse
 from hashlib import sha256
 import json
@@ -16,7 +16,15 @@ TREE = Path("libexec/servefold")
 ENTRY = b"""#!/bin/sh
 set -eu
 bin=$(dirname -- "$(readlink -f -- "$0")")
-exec "$bin/python" -I -B "$bin/../libexec/servefold/servefold" "$@"
+root="$bin/../libexec/servefold"
+if [ "${1-}" = audit ]; then
+    shift
+    if [ "$#" -eq 0 ]; then set -- --help; fi
+    export SF29_PYTHON="${SF29_PYTHON:-$bin/python}"
+    export SERVEFOLD_AUDIT_PROG="servefold audit"
+    exec bash "$root/modules/replay/servefold" "$@"
+fi
+exec "$bin/python" -I -B "$root/servefold" "$@"
 """
 
 

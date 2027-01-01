@@ -1,12 +1,39 @@
 # ServeFold
 
-**CPU simulation for LLM serving, capacity planning and routing studies.**
+**Replay LLM serving workloads on a CPU. See which request changes when you upgrade a scheduler, change a cache budget or route work to a different replica.**
 
-**[V30 cross-version replay and interval analysis](docs/replay-v30.md)** · [简体中文](docs/start-zh.md) · [Replay module](modules/replay/README.md)
+[Download 0.7.0](https://github.com/hhr2449/ServeFold/releases/tag/v0.7.0) · [简体中文](docs/start-zh.md) · [Installation](docs/install31.md) · [Supported workflows](docs/support31.md) · [Contributing](CONTRIBUTING.md)
 
-Run an independent C++ replay, check its decisions against a pinned vLLM CPU simulator, or compare accelerated and step-by-step execution. The V30 launcher lives in `modules/replay`. The root launcher and build instructions below still target V22.
+## Try a scheduler upgrade
 
-[V22-dev.28](CHANGELOG.md) · [Build](#build-from-source) · [First study](#route-one-request) · [Upstream cases](examples/upstream-studies/README.md) · [简体中文](docs/start-zh.md)
+A single prompt exceeds a four-token prefill limit. Does the scheduler still apply that limit when the request is alone? Replay the same script under two pinned scheduler behaviors and see when the first token becomes available. No weights, GPU or vLLM installation required.
+
+Download **ServeFold.pyz** from the [release](https://github.com/hhr2449/ServeFold/releases/tag/v0.7.0) to a fresh directory. On Linux x86-64 or WSL with Python 3.12+, venv, Bash and compatible system libraries, use these commands.
+
+~~~bash
+python3 -I -B ServeFold.pyz --check
+python3 -I -B ServeFold.pyz ./sf
+export PATH="$PWD/sf/bin:$PATH"
+servefold example upgrade --out solo.json
+servefold audit upgrade solo.json --from 0.30.0 --to 0.31.0 --ttft-ms 7 --out upgrade-report
+~~~
+
+Open `upgrade-report/report.html`. With a 5 ms step clock, the first token arrives after 15 ms under 0.30.0 and after 5 ms under 0.31.0. [Check either prediction with the corresponding vLLM CPU engine](docs/upgrade31.md). The times here are simulated. Use matched measurements before making hardware claims.
+
+## Choose the execution path
+
+| Goal | Command | What the result tells you |
+|---|---|---|
+| Screen a scripted workload | `servefold audit run` with `--backend fast` | Independent C++ replay for a named target |
+| Verify decisions | `servefold audit compare` | First observed difference against a selected reference |
+| Rank cache budgets | `servefold audit scan` | Separate a screened nomination from a reference-checked recommendation |
+| Reuse a stored trace | `servefold audit intervals` or `audit history` | Identify where changed policy or pricing needs another run |
+| Evaluate dynamic workflows and disaggregated serving | `servefold live24`, `batch24`, `study24` | Simulate dependency release, contention and deployment alternatives |
+| Carry a compatible load between models | `servefold audit bridge` | Expose preserved inputs and model differences |
+
+Run `servefold doctor` to inspect installed components, `servefold example --list` to copy a starting case or `servefold catalog` for the complete command index. Historical `run`, `compare` and `replay` retain their original meanings. The `audit` commands use scripted token IDs and their own model contract.
+
+## Another question you can ask
 
 What happens to the rest of the queue when you send one request to a different GPU? ServeFold replays a workload, changes one dispatch and lets later scheduling decisions respond to the new state. You can trace the effect on individual requests, check latency targets and compare the cost of the configurations that pass.
 
@@ -14,16 +41,18 @@ The first study runs on a Linux CPU with 12 synthetic requests. It requires no m
 
 ## Build from source
 
-Use Linux x86-64 or WSL Ubuntu on the Linux filesystem. Install Git, GNU Make, GCC and G++ with C++20 support, coreutils, Python 3.10+ and SQLite 3.15+. The reference integration used GCC 13. Some optional trace readers require PyArrow.
+Use Linux x86-64 or WSL Ubuntu on the Linux filesystem. Install Git, GNU Make, GCC and G++ with C++20 support, coreutils, Python 3.12+ and SQLite 3.15+. Some optional trace readers require PyArrow.
 
 ```sh
 git clone https://github.com/hhr2449/ServeFold.git
 cd ServeFold
-make -j2 PYTHON=python3 research22
+bash modules/replay/sf29/fast/build.sh
 ./servefold --version
+# Build the other CPU models for the legacy and live service workflows.
+make -j2 PYTHON=python3 research24
 ```
 
-For the [two-replica cache example](examples/upstream-studies/vllm-69910/README.md) alone, `make head` builds the single engine it needs. For a relocatable offline installer and the Python SDK, follow [the packaging guide](docs/public-source.md) from a fresh checkout.
+For the [two-replica cache example](examples/upstream-studies/vllm-69910/README.md) alone, `make head` builds the single engine it needs. For the offline installer and Python APIs, follow the [packaging guide](docs/install31.md).
 
 ## Route one request
 
@@ -76,4 +105,6 @@ In one [vLLM routing example](examples/upstream-studies/vllm-69910/README.md), a
 - A correct scheduling replay can still miss a real device deadline. Check the [timing model](docs/device.md) and [held-out examples](docs/holdout22.md) before using a prediction for deployment.
 - The [public source notes](docs/public-source.md) identify omitted inputs, the original validation scope and optional dependencies. Some older manuals refer to separate research archives. Only load trusted native plugins and Python policies.
 
-See [NOTICE](NOTICE) for attribution. The included Ouro sample has its own license. This repository has no project-wide open-source license.
+## License
+
+ServeFold's original software and documentation are available under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for dataset attribution, measurement fixtures and optional third-party dependencies. ServeFold is independent of the vLLM project.

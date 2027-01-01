@@ -118,13 +118,16 @@ def execute(args):
         raise ValueError("expected a single replay case object")
     digest = fingerprint(case)
     limits = {m: args[m + "_ms"] for m in ("ttft", "e2e") if args[m + "_ms"] is not None}
-    folder.mkdir(parents=True, exist_ok=False)
-    save(folder / "case.json", case)
+    if folder.exists() or folder.is_symlink():
+        raise FileExistsError(f"output exists: {folder}")
     targets, fast = {}, {}
     for side in SIDES:
         with Runner(fast_target=args[side]) as runner:
             receipt = runner.run(case, "fast", audit=True)
         fast[side] = receipt
+    folder.mkdir(parents=True, exist_ok=False)
+    save(folder / "case.json", case)
+    for side, receipt in fast.items():
         path = folder / (side + ".fast.json")
         save(path, receipt)
         runtime = receipt["fast_runtime"]

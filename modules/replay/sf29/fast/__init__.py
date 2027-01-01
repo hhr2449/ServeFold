@@ -3,6 +3,7 @@ from graphlib import TopologicalSorter
 from hashlib import sha256
 import json
 import os
+from shlex import quote
 from pathlib import Path
 from struct import pack
 import subprocess
@@ -152,7 +153,7 @@ def run(case, audit=False, *, target="a772dcc2"):
     data, ids, prices = _encode(case, audit, target)
     runtime = info(case['config']['page_size'])
     if not runtime["available"]:
-        raise NotImplementedError("Fast binary unavailable. From kit run bash sf29/fast/build.sh")
+        raise NotImplementedError(f"Fast binary unavailable. Run bash {quote(str(Path(__file__).with_name('build.sh')))}")
     child = subprocess.run([runtime["executable"]], input=data, capture_output=True)
     if child.returncode == 65 and child.stderr == f"SF29_TIME_LIMIT {runtime['source_sha256']}\n".encode():
         raise NotImplementedError("Fast virtual timestamp reaches or exceeds 2^21 seconds")
@@ -160,7 +161,7 @@ def run(case, audit=False, *, target="a772dcc2"):
         raise RuntimeError(f"Fast exit {child.returncode}: {child.stderr.decode(errors='replace')[-1500:]}")
     result = json.loads(child.stdout)
     if result['source_sha256'] != runtime['source_sha256']:
-        raise RuntimeError('Fast binary differs from installed source. Rebuild with bash sf29/fast/build.sh')
+        raise RuntimeError(f"Fast binary differs from installed source. Run bash {quote(str(Path(__file__).with_name('build.sh')))}")
     for key in result["queue_keys"]:
         key[0] = ids[key[0]]
     for row in result["rows"]:

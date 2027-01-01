@@ -113,7 +113,7 @@ def execute(args):
     if args.cmd == "diff":
         from .diff import compare
         left, right = read(args.left), read(args.right)
-        if not left.get("case_sha256") or not right.get("case_sha256"):
+        if not all(isinstance(r, dict) and r.get("case_sha256") for r in (left, right)):
             raise ValueError("offline diff requires two run receipts with case_sha256")
         out = compare(left, right, level=level)
         return out, dict(status=out["status"], first=out["first"]), out["status"]=="equal"
@@ -182,8 +182,12 @@ def execute(args):
             result["receipts"] = index
         else:
             result = engine.scan(data)
-        return result, {k:result[k] for k in ("status","nomination","recommendation","target",
-                                              "verification_backend","native_unavailable") if k in result}, True
+        summary = {k:result[k] for k in ("status", "nomination", "recommendation", "target",
+                   "verification_backend", "native_unavailable", "screen_complete", "native_complete")}
+        if not result["screen_complete"]:
+            summary["screen_error"] = next(c["screen"].get("unsupported", c["screen"].get("unavailable"))
+                                           for c in result["candidates"].values() if "eligible" not in c["screen"])
+        return result, summary, any("eligible" in c["screen"] for c in result["candidates"].values())
 
 
 def main():
