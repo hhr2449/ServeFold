@@ -4,6 +4,18 @@
 
 执行 `./servefold doctor` 检查源码版本、依赖和可执行文件路径。可用状态只检查文件存在和执行权限。compare、corpus、port、diff 在发现差异时会以状态 1 退出，结果文件仍可继续分析。
 
+## 正式发行版与源码修订
+
+[发行路径](sf29/release/README.md)从独立解释器导入 CPU wheel，无需修改已安装的 vLLM。默认 0.31.0+cpu。选择 0.30.0+cpu 时从[官方 CPU 索引](https://wheels.vllm.ai/0.30.0/cpu/vllm/)取与平台匹配的轮包，使用独立的 Python 3.12 环境。实验所用 Linux x86-64 轮包 SHA256 为 0ee75278b3626c5d0b7c310c6d62afae93e900f4eac339c91e333fde5108ed78。Fast 目标另选，严禁混用两版解释器。
+
+~~~bash
+export SF29_RELEASE_PYTHON=/path/to/env030/bin/python
+export SF29_RELEASE_VERSION=0.30.0+cpu
+./servefold compare examples/demo.json --backends release release-step release-depth fast --fast-target 0.30.0 --out example030.json
+~~~
+
+源码修订使用下文 a772dcc2 或独立解包的 [e14cdc39](https://codeload.github.com/vllm-project/vllm/tar.gz/e14cdc393bf9ad6c9862d67b729945a012132954)。两者均配套 0.31.0 CPU 扩展。切换修订请新建进程并分别指定 SF29_VLLM_SRC。离线 intervals 仅接收 a772dcc2 的间距 1 冷起点回执。
+
 ## 原生控制依赖
 
 - `release` 使用已装的 vLLM 0.31.0+cpu。独立子进程从轮包加载，启动核对 [14 份源文件](sf29/release/pins.json)。可用 `SF29_RELEASE_PYTHON` 指定解释器。详见 [reference](sf29/release/README.md)。

@@ -24,6 +24,7 @@ def arguments():
         ("corpus", "check multiple backends on JSON Lines, saving non-equal cases"),
         ("diff", "compare two stored receipts without running an engine"),
         ("port", "audit a manifest of native revisions and a shared Fast receipt offline"),
+        ("intervals", "bound changes in local prefill cadence from a pinned interval-1 native audit"),
         ("reduce", "replay a discrepancy with a bounded request/token reduction"),
     ):
         p = subs.add_parser(command, help=helptext)
@@ -33,6 +34,9 @@ def arguments():
         else:
             p.add_argument("input", type=Path)
         p.add_argument("--out", type=Path, required=True, help="new result file (.jsonl for batch)")
+        if command == "intervals":
+            p.add_argument("--reference", type=Path, required=True)
+            p.add_argument("--values", type=int, nargs="+")
         if command == "qwen":
             p.add_argument("--start", type=int, default=0)
             p.add_argument("--count", type=int, required=True)
@@ -80,6 +84,13 @@ def execute(args):
             clock=dict(kind="step", step_ns=5000000))
         result = qwen(args.input, args.start, args.count, settings["config"], settings["clock"])
         return result, dict(name=result["name"],requests=args.count), True
+    if args.cmd == "intervals":
+        from .intervals import analyze, predict
+        from .portability import _read
+        report = analyze(_read(Path.cwd(), args.input), _read(Path.cwd(), args.reference))
+        if args.values:
+            report["predictions"] = [dict(I=i, **predict(report, i)) for i in args.values]
+        return report, dict(eligible=report["eligible"], ranges=len(report["intervals"])), report["eligible"]
     if args.cmd == "port":
         from .portability import audit
         report = audit(args.input)

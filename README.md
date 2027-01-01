@@ -2,9 +2,9 @@
 
 **CPU simulation for LLM serving, capacity planning and routing studies.**
 
-**[V29 replay and vLLM comparisons](docs/replay-v29.md)** · [简体中文](docs/start-zh.md) · [Replay module](modules/replay/README.md)
+**[V30 cross-version replay and interval analysis](docs/replay-v30.md)** · [简体中文](docs/start-zh.md) · [Replay module](modules/replay/README.md)
 
-Run an independent C++ replay, check its decisions against a pinned vLLM CPU simulator, or compare accelerated and step-by-step execution. The V29 launcher lives in `modules/replay`. The root launcher and build instructions below still target V22.
+Run an independent C++ replay, check its decisions against a pinned vLLM CPU simulator, or compare accelerated and step-by-step execution. The V30 launcher lives in `modules/replay`. The root launcher and build instructions below still target V22.
 
 [V22-dev.28](CHANGELOG.md) · [Build](#build-from-source) · [First study](#route-one-request) · [Upstream cases](examples/upstream-studies/README.md) · [简体中文](docs/start-zh.md)
 

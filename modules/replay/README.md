@@ -4,6 +4,8 @@ V30 开发分支。先读[跨版本使用说明](PORTABILITY.md)。原有命令�
 
 在 CPU 上回放同一份推理脚本，检查独立 C++ 引擎与 vLLM 原生控制的差异。模拟使用已给定的输出词，设备费用来自输入的虚拟时钟。适用于研究调度、缓存、请求到达与配置选择。没有模型前向或 GPU 性能预测。
 
+Fast 的 `--fast-target` 可选 a772dcc2（默认）、e14cdc39、0.30.0 或 0.31.0。原生路径需另选匹配的版本。用 `./servefold intervals job.json --reference baseline.json --values 2 4 8 --out ranges.json` 可离线分析 a772dcc2 同一冷启动输入在不同预填间距下的首差。baseline.json 必须是间距 1 的完整 native 审计。遇到 unknown 需要按目标间距重跑，详见[条件与输出](PORTABILITY.md#local-prefill-intervals)。
+
 ## 一分钟看 Fast 的结果
 
 在 Linux x86-64 解包根目录使用 Python 3.12。下列入口均在本地运行。每条写文件的命令都要给一个新路径。
@@ -37,6 +39,8 @@ bash sf29/fast/build.sh
 |hybrid|先查深度，仍不确定才尝试使用上轮拒绝|
 |fast|独立 C++ 引擎，逐案启动，不需要 vLLM|
 |release|隔离的 CPU 发行轮包，执行其原生控制，配外部给词与计时适配器，见[说明](sf29/release/README.md)|
+|release-step|同一发行轮包，稳定解码段合并调度，仍然每轮调用前端|
+|release-depth|同一发行轮包，合并调度并按段交付前端，记录原来的虚拟逐词时刻|
 
 **使用建议**　先用 Fast 扫描。需要核对时优先运行 native 与 fast。再加入 hybrid 验证加速，加入 release 分清两个 vLLM 路径是否也不同。compare 默认审计，首个名字是比较锚点。三种基础路径均可用时 triage 还列出三组两两差异，不能按多数投票归因。新作业清空请求和缓存。
 

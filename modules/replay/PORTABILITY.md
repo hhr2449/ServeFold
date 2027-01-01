@@ -9,10 +9,12 @@ The original six required config fields stay unchanged. The following settings a
 |Setting|Default|Effect|
 |---|---|---|
 |config.policy|fcfs|Use priority for vLLM's priority queue. Request priority is a signed 32-bit integer. Smaller values take precedence.|
-|config.long_prefill_token_threshold|0|Cap prefill grants when multiple requests are eligible. Zero disables the cap. The single-request exemption follows the scheduler at the start of the round.|
-|config.prefill_schedule_interval|1|At a772dcc2 this can defer local prefill while decoding. e14cdc39 and the 0.31.0 reference accept the setting but have no such local gate in the single-instance configuration.|
+|config.long_prefill_token_threshold|0|Cap long prefill grants. Zero disables the cap. 0.30.0 applies the threshold even for one request. 0.31.0 and the two PR revisions check for the single-request exemption at round start.|
+|config.prefill_schedule_interval|1|At a772dcc2 this can defer local prefill while decoding. e14cdc39 and the two CPU release references have no such local gate in the single-instance configuration.|
 
-Use the launcher's `--fast-target a772dcc2` (default), `--fast-target e14cdc39`, or `--fast-target 0.31.0`. Python uses `sf29.Runner(fast_target="e14cdc39")`. This selects Fast's scheduler behavior. The native source is selected by SF29_VLLM_SRC and checked independently. A target label on Fast does not load that version of vLLM.
+Use the launcher's `--fast-target a772dcc2` (default), `--fast-target e14cdc39`, `--fast-target 0.31.0` or `--fast-target 0.30.0`. Python uses `sf29.Runner(fast_target="e14cdc39")`. This selects Fast's scheduler behavior. The native source is selected by SF29_VLLM_SRC and checked independently. A target label on Fast does not load that version of vLLM.
+
+The [CPU wheel reference](sf29/release/README.md) uses a separate interpreter. Match SF29_RELEASE_VERSION and SF29_RELEASE_PYTHON before creating the session. With 0.30.0+cpu or 0.31.0+cpu use release as the original control, release-step for folded scheduling and original per-step frontend delivery, and release-depth for combined delivery. Combined delivery retains virtual token times. Use release-step when the number of frontend calls matters. Each compressed backend can fall back to real scheduler calls. Inspect covered_steps for actual work removed.
 
 Set SF29_PYTHON as described in [ENVIRONMENT.md](ENVIRONMENT.md) and build Fast from the current source. In a shell with HEAD_SRC and OLD_SRC set to the two pinned source directories, run the following for your own case.
 
@@ -29,6 +31,22 @@ When the requested interval exceeds one, also record the version-specific answer
 ```bash
 ./servefold run job.json --audit --backend fast --fast-target e14cdc39 --out old-fast.json
 ```
+
+## Local prefill intervals
+
+Use a trusted cold a772dcc2 audit from native at interval 1. Pass the original baseline input unchanged (JSON or gzip). The offline command scans this receipt once and does not import vLLM.
+
+~~~bash
+./servefold intervals job.json --reference baseline.json --values 2 4 16 --out ranges.json
+~~~
+
+Each output range is inclusive. A null upper bound is unbounded. Only vary the positive integer local interval in this synchronous, single-instance, scripted model with identical input, policy and clock. The command requires a pinned source, a matching case hash, the initial gate state and complete ordered steps. Ineligible inputs return status 1 or a command error for invalid input.
+
+- equal means the observed grants, withdrawals, preemptions, page counts, queue and request delivery remain unchanged. The configured interval and private gate state can differ.
+- different gives the first changed step or an enclosing range. Rerun for the new metrics.
+- unknown is an abstention. In particular the free-page total after several evictions may leave the final victim's returned pages ambiguous. Use a native run for this interval.
+
+The bound tracks executed rounds, the last successful prefill and the capacity exception. An allocation withdrawn later in the round can still update the last prefill. Neither zero price nor unchanged final grants suffice to discard a step. This is a conditional research diagnostic for the pinned control model. It supplies no prediction of device time or compatibility with another revision.
 
 ## Offline audit
 
