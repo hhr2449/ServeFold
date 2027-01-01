@@ -1,0 +1,19 @@
+# Choosing a transfer threshold under joint deadlines and GPU budgets
+
+Use the J1 position clock, an external APC-enabled KVT1 or CSV trace and 2 to 4 replicas. Only the minimum number of additional remote pages varies. A cancellation or capacity failure excludes the whole candidate. For each contract, the same request must pass both deadlines. Of the candidates that meet the rounded-up percentage and the inclusive budget, choose the smallest allocated GPU time, calculated as replicas times drain time from zero. Keep all ties in input order. CSV input is normalized by the J1 importer. KVT arrival times are used as supplied.
+
+```sh
+sf/bin/servefold select23 sf/libexec/servefold/examples/j1_23/select.json decision --verify
+```
+
+The Python API is `select23.run(config, out, method="cut", lanes=1, verify=False)`. The directory must be new. The example reuses cross23.csv from transfer-grid23. Two transfers would contend at threshold 1. At thresholds 2 to 4 all four people meet the deadlines for 23,360,306 GPU·ns. The first contract selects 2 and records all three ties. A budget one unit smaller is infeasible.
+
+Set a nonempty increasing list of positive integer thresholds and a list of contracts. Each contract supplies ttft_ns, e2e_ns, required_percent (1 to 100) and budget_gpu_ns. Deadline and budget values are nonnegative integers at most 9223372036854775807. Omit advance23, batch_alias, feedback_ns and transfer.min_pages. Use a valid deterministic J1 workload at every candidate. If an override is cancelled at arrival, it cannot be dispatched and the run is rejected.
+
+Read choice.csv for winners and proof.csv for the representative and last threshold of each interval. The lower and upper comparison records identify request, time, source, destination and prefix depths. The witness column records a failure or an exhausted miss allowance. A cost cutoff can have no request witness. Stopped intervals prove elimination only up to the indicated time. To inspect complete outcomes for every point, pass --verify. This invokes transfer_grid23 each compact on the same packed input and settings, scores requests independently in ID order, checks every winner and retains the request, decision, link and summary files under audit. Use transfer-grid23 with full detail for event and batch rows.
+
+Use cache for a static no-transfer tail, stop for early elimination, cover for equivalent trajectories, or cut for both. The default is cut. All methods first check the analytics in bounds.csv. A request must fit at its last grant and cannot finish earlier than the fastest possible prompt suffix and remaining output steps. A cancellation no later than this lower bound also excludes the candidate. If every contract is ruled out, screened is 1 and proof.csv has zero simulation rows. The optional verification still executes the entire grid.
+
+Use --method splice when bursts can drain completely before new arrivals and the bursts use independent prefix keys. The solver reuses an earlier threshold's segment only within its observed interval. The local control uses only the statically disabled transfer tail for each segment. A live prefix crossing a boundary, outstanding work, or a cancellation can prevent reuse. The counters reused and saved_transfers count requests and transfers served by the segment cache. The events counter counts actual events, including any internal evictions in the representative. The proof applies to selection only. For example, run the command above with segments.json and --method splice --verify.
+
+The optional --lanes 2 splits the threshold grid into two independent ranges and merges all minimum-cost ties. A small grid or nearly distinct trajectories can make the extra bookkeeping slower. Native CPU measurements exclude the optional verification replay. Keep result.json with its input hashes and the CSV receipts.

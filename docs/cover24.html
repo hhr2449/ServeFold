@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ServeFold · 部署清单</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#163042;font-variant-numeric:tabular-nums}
+main{max-width:1120px;padding:36px 24px;margin:auto}.top,.split,.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin:20px 0}header p{max-width:53em}
+b.brand{letter-spacing:.12em;font-size:13px;color:#016f6b}h1{font-size:clamp(25px,4vw,35px);margin:0;line-height:1.3}h2{font-size:18px;margin:0 0 8px}p{margin:8px 0;color:#465f6d}
+section,article{padding:22px;background:white;border:1px solid #d8e1e5;border-radius:15px;margin:13px 0}section h2{margin-top:10px}
+label{font-weight:600;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}select,.open{max-width:100%;border-radius:7px;padding:9px 13px;font:inherit;background:white;border:1px solid #afc3cd;color:#1a3445;cursor:pointer}select:hover,.open:hover{border-color:#017668}.open{background:#163746;color:white;font-size:14px}
+#file{position:absolute;width:1px;height:1px;opacity:0}.open:focus-within,button:focus-visible{outline:3px solid #c4991a}
+input[type=range]{accent-color:#09756f;max-width:95%}.value{color:#006c66;font-size:30px;line-height:1.4;font-weight:700}.warn{color:#933e15}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:18px 0}.metrics>div{border-left:3px solid #6baba9;padding-left:15px}
+#bars{display:grid;align-items:end;gap:3px;grid-auto-columns:1fr;grid-auto-flow:column;margin:18px 0 5px;border-bottom:1px solid #b2c6ce;background:repeating-linear-gradient(to top,#eaf1f3 0 1px,transparent 1px 25%)}
+#bars button{color:#203f52;padding:0;min-width:0;border:0;height:152px;display:flex;flex-direction:column;justify-content:end;align-items:center;background:transparent;font:inherit;font-size:13px;cursor:pointer}
+#bars button i{width:63%;display:block;border-radius:5px 5px 0 0;background:#aac2d3;min-height:4px}#bars button[aria-pressed=true] i{background:#007870}#bars button[aria-pressed=true]{color:#005c55;font-weight:800;background:#eff8f5}
+#bars button:hover i{background:#2c9488}.pill{display:inline-block;background:#e2f1ef;color:#045c59;padding:4px 10px;border-radius:5px;margin:4px 5px 2px 0;font:14px/1.6 Consolas,monospace}
+.note{font-size:13px;color:#526a7a}#error{font-weight:bold;color:#9d3c17}#why{background:#fff7e7;padding:14px 17px;border-radius:6px;overflow-wrap:anywhere}#source{overflow-wrap:anywhere}#mode{font-size:14px}
+@media(max-width:680px){main{padding:18px 12px}section,article{padding:14px}.metrics{grid-template-columns:1fr;gap:10px}.value{font-size:23px}#bars button{font-size:10px}#bars button i{width:85%}}
+</style></head>
+<body><main><div class="top"><b class="brand">SERVEFOLD　 /　 CAPACITY 24</b>
+<label class="open">打开本地清单结果<input id="file" type="file" accept=".json,application/json"></label></div>
+<header><h1>需要保留几种部署？</h1>
+<p>在一套备选部署中逐窗选择。目标是满足同人首词与完工时限，同时不超过原本所需的最少副本数。P 负责预填充，D 负责解码。</p></header>
+<p id="error" role="alert"></p>
+<div id="panel" hidden>
+<section><div class="split"><label>数据<select id="dataset"></select></label>
+<label>范围<select id="mode"><option value="all_limits">查询范围内任意时限</option><option value="fixed">存档原定时限</option></select></label></div>
+<p id="source" class="note"></p>
+<div class="head"><label>可放宽的时限<select id="slack"><option value="0">保持原时限</option><option value="0.1">0.1%</option><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option><option value="5">5%</option><option value="10">10%</option></select></label>
+<span class="note" id="range"></span></div>
+<div class="metrics">
+<div>精确保留最少副本数<div class="value" id="exact"></div></div>
+<div>所选容差下最少保留<div class="value" id="few"></div></div>
+<div>这套清单最坏需放宽<div class="value" id="delta"></div></div>
+</div>
+<h2>最短清单的一种选择</h2><div id="keep"></div>
+<p class="note">least 按负载选 P，prefix 参考历史前缀，move 把首个请求改派到编号 1 的 P。每个窗口都可以从清单内另选部署。</p>
+</section>
+<article><div class="head"><h2>减少清单的代价</h2><label>查看<select id="lens"></select></label></div>
+<div id="bars" aria-label="按保留数量查看最优清单"></div>
+<p class="note">横轴为保留的部署数。柱高按所需放宽百分比的 log(1+x) 缩放，点击查看。横线表示该数量无法满足副本预算。</p>
+<div id="why"></div><div id="detail"></div>
+</article>
+</div>
+<p id="empty">运行安装目录内的 python/cover24.py，打开生成的 portfolio.json。文件仅在浏览器本地读取。</p>
+<p class="note">只回答已有记录上的副本数问题。时限放宽后达标的结果必须按新时限解释。清单长度与一次查询要跑几次模拟相互独立。未覆盖新流量、硬件误差或同档排序。</p>
+</main>
+<script>
+const sets=/*ARCHIVES*/[]
+const $=id=>document.getElementById(id)
+const text=(id,value)=>{$(id).textContent=value}
+function option(id,title,value){const opt=document.createElement('option');opt.value=value;opt.textContent=title;$(id).append(opt)}
+function tags(id,items){$(id).replaceChildren();for(const item of items){const tag=document.createElement('span');tag.className='pill';tag.textContent=item;$(id).append(tag)}}
+function pct(r){return !r.possible?'—':r.extra_percent===0?'0%':r.extra_percent<0.0001?'<0.0001%':Number(r.extra_percent.toFixed(4))+'%'}
+const ms=x=>(x/1e6).toLocaleString('zh-CN',{maximumFractionDigits:6})+' ms'
+function panel(reset){
+  const box=sets[+$('dataset').value],d=box.doc,mode=$('mode').value,v=d[mode],slack=+$('slack').value
+  const winner=v.by_size.find(r=>r.possible&&r.extra_percent<=slack)
+  const low=d.lower_ns||{ttft:1,e2e:1}
+  text('range',mode==='fixed'?'首词 '+ms(d.slo.ttft_ns)+' · 完工 '+ms(d.slo.e2e_ns):'首词 ≥ '+ms(low.ttft)+' · 完工 ≥ '+ms(low.e2e))
+  text('source',d.runtime.version+' · '+d.inputs.length+' 窗 · '+d.inputs.reduce((n,i)=>n+i.n,0)+' 个请求 · 每窗至少 '+d.percent+'% 同时合格 · '+v.requirements+' 个约束')
+  text('exact',v.minimum_exact+' 种');text('few',winner.keep.length+' 种');text('delta',pct(winner))
+  tags('keep',winner.keep)
+  if(reset){
+    $('lens').replaceChildren()
+    for(let i=0;i<v.by_size.length;i++)option('lens','保留 '+i+' 种','n'+i)
+    if(v.subset)option('lens','指定子集','s')
+    for(const name of d.candidates)option('lens','只删 '+name,'x'+name)
+    $('lens').value='n'+winner.keep.length
+  }
+  const pick=$('lens').value
+  const r=pick==='s'?v.subset:pick[0]==='x'?v.without[pick.slice(1)]:v.by_size[+pick.slice(1)]
+  $('bars').replaceChildren()
+  const scale=Math.max(0.0001,...v.by_size.map(x=>Math.log1p(x.extra_percent||0)))
+  for(const [idx,item] of v.by_size.entries()){
+    if(idx===0)continue
+    const button=document.createElement('button'),bar=document.createElement('i')
+    button.textContent=idx;button.title='保留 '+idx+' 种 · '+pct(item)
+    button.setAttribute('aria-pressed',String(pick==='n'+idx))
+    bar.style.height=(4+109*Math.log1p(item.extra_percent||0)/scale)+'px'
+    button.append(bar);button.onclick=()=>{$('lens').value='n'+idx;panel(false)};$('bars').append(button)
+  }
+  const note=!r.possible?'有一项可行任务在原预算内已没有任何备选部署。':!v.requirements?'原时限下每个窗口都无解。':r.extra_percent>0?'所需最小统一放宽幅度为 '+pct(r)+'。':'可维持原时限和最少副本数。'
+  let why=''
+  if(r.binding){
+    const [i,b,t,l]=r.binding
+    why=' 例如 '+(box.labels?.[i]??('输入 '+(i+1)))+'，预算 '+b+' 台，首词 '+ms(t)+'，完工 '+ms(l)+'。'
+  }
+  text('why',note+why);tags('detail',r.keep)
+}
+function load(index){
+  $('panel').hidden=false;$('empty').hidden=true;$('dataset').value=index;panel(true)
+}
+for(const [i,s] of sets.entries())option('dataset',s.title,i)
+for(const id of ['dataset','mode','slack','lens'])$(id).onchange=()=>panel(id!=='lens')
+$('file').onchange=async event=>{
+  const file=event.target.files[0];if(!file)return
+  try{
+    const doc=JSON.parse(await file.text())
+    if(doc.schema!=='ServeFold.cover24/1')throw Error('需要 cover24.py 输出的 JSON')
+    const item={title:file.name,doc}
+    sets.push(item);option('dataset',item.title,sets.length-1)
+    load(sets.length-1);text('error','')
+  }catch(err){text('error','无法读取这份清单。'+err.message)}
+}
+if(sets.length)load(0)
+</script></body></html>

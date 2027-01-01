@@ -1,12 +1,12 @@
 # AISim forward estimates for replicas and disaggregated service
 
-This guide uses the full source tree. The internal installer omits the optional AISim tables, estimator dependencies and the specific examples/api18/pd.json configuration that reads them. Use examples/api18/pd-search.json for a self-contained split-pool example.
+The historical commands below need separately supplied measurement files and scripts. Both this export and the installer omit the optional AISim tables, estimator dependencies and the specific examples/api18/pd.json configuration that reads them. Use examples/api18/pd-search.json for a self-contained split-pool example.
 
 The adapter prices a logical TP2 worker on two H200 SXM GPUs using the [AISim 0.15.0 Python estimator](https://github.com/ai-dynamo/aisim/blob/v0.15.0/docs/perf-model/api/python.md) via its native PyO3 interface. One replica has one attention-DP rank. The [measured cell](https://huggingface.co/datasets/ai-dynamo/aisim-data/tree/d52be03b2c3b986921674122d5402eed6a2b8af2/data/fpm/Qwen--Qwen3-32B-FP8/h200-sxm/vllm/0.34.0/pure-tp2/fpm) is Qwen3-32B-FP8, vLLM 0.34.0, BF16 KV, PP1. The forward estimate includes intra-worker communication. Queueing, KV transfer between workers, host scheduling, tokenization and engine update are outside it. The simulator models queueing and the explicit PD link. It does not simulate individual TP ranks.
 
-## Run with the included examples
+## Historical invocation with separate TP2 tables
 
-These measured-model outputs cover the exact query shapes below. No Python ML packages, downloads or GPU are needed.
+For a runnable local comparison, use `python3 servefold search --config examples/api18/pd-search.json --out split` from the built source directory. The following historical commands require the omitted files.
 
 ~~~bash
 make bin/servefold bin/servefold-cluster bin/servefold-pd
@@ -44,4 +44,4 @@ For each grant let u be the resident tokens before computation and k the new tok
 
 The 3,227 source points cover 2,279 pure prefill and 948 pure decode shapes, measured with balanced partitions. The grid spans prefill counts 1–4 and total grants 1–8,192. For decode it spans counts 1–256 and past-KV totals 2–872,927. These are marginal ranges, with sparse and conditional support. The native SDK interpolates, composes mixed rounds and can clamp prefill count above four. `prefill_above_grid` counts such requests for estimates. A returned price can therefore represent a proxy for an unmeasured distribution. Per-sequence computation is capped at 40,960 positions. An SDK error or an uncovered offline coordinate ends the run.
 
-The `fees18` result contains cumulative per-process counts. `startup_ns` covers manifest loading and worker readiness. `rpc_inclusive_ns` includes serialization, transport and `native_ns`, which times the native call in the Python worker. The latter two counters overlap. The optional `decode_index_ns` is separate. `span_rounds` counts logical D rounds committed through that index. For grids, take differences of cumulative counters between successive cells. The [4090 whole-step clock](device.md) and [Frontier converter](../experiments/profile/frontier.py) remain separate `--profile` options for replica pools.
+The `fees18` result contains cumulative per-process counts. `startup_ns` covers manifest loading and worker readiness. `rpc_inclusive_ns` includes serialization, transport and `native_ns`, which times the native call in the Python worker. The latter two counters overlap. The optional `decode_index_ns` is separate. `span_rounds` counts logical D rounds committed through that index. For grids, take differences of cumulative counters between successive cells. The [4090 whole-step clock](device.md) and Frontier converter in the source archive (experiments/profile/frontier.py) remain separate `--profile` options for replica pools.

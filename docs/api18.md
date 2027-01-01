@@ -4,7 +4,7 @@ The `simulate` command runs one cluster or PD deployment. `search --config` eval
 
 ## From a clean checkout
 
-The TP2 command that uses examples/api18/pd.json requires the source tree with its fees18 tables. The internal installer includes the split-pool search example, which uses the position clock.
+Use pd-search.json to compare split pools with the included position clock. The TP2 fee tables and their configuration are absent from this source and installer.
 
 Run at the repository root in Linux or WSL. Choose a new output directory for each invocation. These examples use the included clocks and need no external packages.
 
@@ -12,13 +12,11 @@ Run at the repository root in Linux or WSL. Choose a new output directory for ea
 make bin/servefold bin/servefold-cluster bin/servefold-pd
 python3 servefold simulate --config examples/api18/cluster.json --trace examples/shared17/requests.csv --out out/service
 python3 servefold simulate --config examples/api18/live.json --out out/live
-python3 servefold simulate --config examples/api18/pd.json --out out/eight
 python3 servefold search --config examples/api18/search.json --out out/candidates
 python3 servefold search --config examples/api18/pd-search.json --out out/split
-python3 tests/api18.py
 ~~~
 
-The [replica search](../examples/api18/search.json) crosses two routing policies, three replica counts and two KV capacities. The illustrative thresholds select four replicas with 12 pages each. The [PD search](../examples/api18/pd-search.json) crosses one or two P workers with one or two D workers and excludes the four-worker cell under a three-GPU cap. The optional source fixture `examples/api18/pd.json` runs an eight-GPU scenario using a finite table for the supplied trace.
+The [replica search](../examples/api18/search.json) crosses two routing policies, three replica counts and two KV capacities. The illustrative thresholds select four replicas with 12 pages each. The [PD search](../examples/api18/pd-search.json) crosses one or two P workers with one or two D workers and excludes the four-worker cell under a three-GPU cap.
 
 ## Python SDK
 
@@ -50,7 +48,7 @@ print(study["decision"], study["best"], study["pareto"])
 | `kind` | Required. Use `cluster` for one worker or a replica pool, `pd` for disaggregated service. |
 | `trace`, `out` | Paths, required unless supplied separately. Use an external CSV or trusted KVT1. Cluster CSV uses a normalized origin. PD retains the original origin. |
 | `pool` | Required object or relative path to a [cluster](cluster.md) or [PD](pd.md) pool. Worker definitions may differ. In a PD pool, optional `copies` on a worker repeats it at that list position before simulation. |
-| `model` | The default is `"position"`. Cluster also accepts `"stages"`, `"rtx4090"` for the [bundled engine-step fit](device.md), or `{"profile":"path.bin"}` for an integer profile such as the [Frontier conversion](../experiments/profile/frontier.py). Both kinds accept `{"fees":"path.tsv","mode":"offline"}` or a live [AISim manifest](fees18.md) using `memo` or `native`. |
+| `model` | The default is `"position"`. Cluster also accepts `"stages"`, `"rtx4090"` for the [bundled engine-step fit](device.md), or `{"profile":"path.bin"}` for an integer profile such as the Frontier conversion in the source archive (experiments/profile/frontier.py). Both kinds accept `{"fees":"path.tsv","mode":"offline"}` or a live [AISim manifest](fees18.md) using `memo` or `native`. |
 | `engine` | A supported engine for that kind. The existing program defaults and restrictions apply. |
 | Cluster options | `route`, `period_ns`, `delay_ns`, `apc` (`"on"` or `"off"`), `admission`, `assignments` (map file), `routes` (boolean export), `interaction` (file for live engines). The [live example](../examples/api18/live.json) uses the dependency graph, tool timeout and transfer controls of `kv-live`. |
 | PD options | Set `route` inside the pool. Top-level `transfer` selects the link tracker, `events` is a boolean and `routes` specifies a fixed-routing CSV. |

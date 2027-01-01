@@ -84,6 +84,7 @@ def audit_command(args):
         raise SystemExit('Missing modules/replay/servefold. Install the full ServeFold distribution.')
     env = dict(os.environ)
     env.setdefault('SF29_PYTHON', sys.executable)
+    env['SERVEFOLD_AUDIT_PROG'] = 'servefold audit'
     return ['bash', str(launcher), *args], env
 
 
@@ -152,6 +153,9 @@ def dispatch(argv, platform):
             shutil.copyfileobj(src, dst)
     except OSError as exc:
         parser.error(str(exc))
+    output = Path(example.rsplit(' --out ', 1)[1])
+    if output.resolve() == opts.out.resolve():
+        example = example.rsplit(' --out ', 1)[0] + ' --out result-' + output.name
     print(json.dumps(dict(input=str(opts.out),
                           command='servefold '+example.format(case=shlex.quote(str(opts.out))))))
     return 0

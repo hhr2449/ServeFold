@@ -1,6 +1,8 @@
 """Offline HTML for replay and configuration evidence. Only summarized data is embedded."""
 from html import escape
 import json
+from . import __version__
+from .diff.report import scheduler_target
 
 
 def text(value):
@@ -39,6 +41,11 @@ def pair(a,b,c):
     desc = status(c['status']) + (
         f' · {text(coverage["level"])} · {coverage["request_pairs"]} 对请求 · '
         f'{coverage["step_pairs"]} 对逻辑轮')
+    if "identity" in c:
+        identity = c["identity"]
+        left = identity.get("left", {}).get("scheduler_target")
+        right = identity.get("right", {}).get("scheduler_target")
+        desc += '<p>调度目标　'+text(left)+' → '+text(right)+'</p>'
     if c["first"]:
         e = c['first']
         desc += '<p>最早可定位的差异　'+text(e['category'])+' / '+text(e['field'])+'</p>'
@@ -60,13 +67,13 @@ def runs(results):
         v,z = r['counters'],r['summary']
         logical = v.get('logical_steps')
         calls = v.get('schedule_calls')
-        summary.append([name,r['backend'],z['requests'],z['outputs'],logical,calls,
+        summary.append([name,r['backend'],scheduler_target(r),z['requests'],z['outputs'],logical,calls,
                          timing_ns(z['ttft_p90_ns']),timing_ns(z['e2e_p90_ns']),
                          timing_ns(r['invocation']['wall_ns']),r.get('fallback')])
         if logical and calls is not None:
             pct = (logical - calls) / logical * 100
             bars.append(f'<div class="bar"><span>{text(name)}</span><div><i style="width:{pct:.3f}%"></i></div><span>{pct:.1f}%</span></div>')
-    view=table(['请求模式','实际后端','请求','输出词','逻辑轮','调度调用','TTFT p90 ms','E2E p90 ms','运行 ms','回退原因'],summary)
+    view=table(['请求模式','实际后端','调度目标','请求','输出词','逻辑轮','调度调用','TTFT p90 ms','E2E p90 ms','运行 ms','回退原因'],summary)
     if bars:
         view += '<h3>各后端按自身计数口径省去的调度比例</h3>'+''.join(bars)
     view += '<p>时延采用虚拟时钟。运行时间包括该次调用的初始化与输入指纹，不含最终写盘。各后端可能采用不同统计方式。</p>'
@@ -130,5 +137,5 @@ section,details{background:white;padding:20px;border:1px solid #d7e2df;border-ra
 .scroll,pre{overflow:auto}pre{font-size:13px;max-height:460px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid #e5ebe8;padding:9px;white-space:nowrap}th{background:#edf4f2;color:#274e53}tr:hover{background:#f4faf8}
 .bar{display:grid;grid-template-columns:80px auto 62px;gap:12px;align-items:center}.bar div{background:#eff3f1}.bar i{display:block;height:12px;background:#17827c}
 .ok{color:#036d59}.review{color:#a1491a}small,p{color:#445a66}
-</style><header>ServeFold　/　V30<h1>推理模拟与配置复核</h1><small>输入指纹　"""+text(
+</style><header>ServeFold　/　报告工具 """+text(__version__)+"""<h1>推理模拟与配置复核</h1><small>输入指纹　"""+text(
         r.get("case_sha256",r.get("input_sha256")))+"</small></header>"+body+"</html>"

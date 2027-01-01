@@ -1,6 +1,6 @@
 # Installer contents and attribution
 
-See [NOTICE](../NOTICE) and [public source notes](public-source.md). No project-wide open source license has been assigned. This inventory describes the original installer and leaves existing terms unchanged.
+This inventory describes the historical installer. For 0.7.0 see [installation](install31.md), [LICENSE](../LICENSE) and [NOTICE](../NOTICE). The original input datasets keep their own terms.
 
 |Component|Origin and scope|
 |---|---|

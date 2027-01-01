@@ -1,30 +1,32 @@
 # ServeFold 快速上手
 
-## V29 原生回放与跨引擎核对
-
-在 Linux 或 WSL 上从 Git 源码运行时，先进入独立模块并构建 Fast。需要 Python 3.12、支持 C++20 的 G++ 和 Bash。下面的命令仅使用合成示例。
-
-```bash
-cd modules/replay
-bash sf29/fast/build.sh
-./servefold run examples/demo.json --backend fast --audit --out out/fast.json
-./servefold explain out/fast.json --out out/fast.html
-```
-
-原生控制还需要[指定的 vLLM CPU 环境](../modules/replay/ENVIRONMENT.md)。详见[回放指南](../modules/replay/README.md)与[版本对应关系](replay-v29.md)。Git 源码不含预编译程序和分发包清单。以下 V22 命令从仓库根目录使用。
-
-## V22 路由与容量规划
+动态请求图使用 [live24](live24.md)。比较多个部署时，先看[选型与复核](study24.md)和[动态模型的适用范围](support24.md)。若已知逐词输出，需要比较两个引擎版本，运行 `servefold catalog` 查看 `audit` 下的脚本重放命令。下方从 J1 副本池开始，演示如何查到一次改派影响了哪位请求。
 
 ServeFold 在 CPU 上模拟大模型推理服务。给定请求到达、输入输出长度、调度策略和耗时模型，可以逐人查看缓存命中、排队、首词与完成时间。建议先复现一个具体问题，改派一名请求之后，还有哪些人会受影响？
 
-## 从源码运行
+## 离线安装和第一条结论
 
-使用 Linux x86-64 或 WSL Ubuntu 的 Linux 文件系统。准备 Git、GNU Make、支持 C++20 的 GCC 和 G++、coreutils、Python 3.10 以上和 SQLite 3.15 以上。集成环境使用 GCC 13。
+在[离线发行目录](install31.md)运行。安装需要 Linux x86-64、Python 3.12 以上及 venv、SQLite 3.15 以上，以及兼容的 GNU 运行库。示例无需下载和 GPU。若已安装，跳过安装步骤，将 S 和 P 指向已有安装。
+
+~~~sh
+sha256sum -c SHA256SUMS
+python3 -I ServeFold.pyz sf
+S=$PWD/sf/bin/servefold
+P=$PWD/sf/libexec/servefold
+"$S" guide23
+"$S" experiment --config "$P/examples/experiment23/inflight.json" --out study > result.json
+"$S" diagnose23 study --window 1 --off compute --on reuse --request return-first --out why
+~~~
+
+先读 study/report.html，开发窗选择 reuse，下一窗只有 2/4 达标。打开 why/report.html，源行 5 的 return-first 留在副本 0，关链与开链时延分别为 6320561 和 6720033 ns。链路上同时有两笔搬运。首词时限是 6450000 ns。原实验另有一次改派，详见 study/w1/impact.csv。固定派发是事后分析。详见[逐人诊断](diagnose23.md)和[版本迁移](public-source.md)。
+
+## 从源码运行旧版双窗示例
+
+使用 Linux x86-64 或 WSL 的 Linux 文件系统。准备 GNU Make、支持 C++20 的 GCC 和 G++、coreutils、Python 3.12 以上和 SQLite 3.15 以上。
 
 ```sh
-git clone https://github.com/hhr2449/ServeFold.git
-cd ServeFold
-make -j2 PYTHON=python3 research22
+# 在源码根目录运行。research23 包含下方示例需要的 V22 目标。
+make -j2 PYTHON=python3 research23
 R=examples/research22
 ./servefold research --config "$R/two-windows.json" \
   --trace "$R/two-windows.csv" --out demo --html demo.html > result.json
@@ -43,3 +45,7 @@ R=examples/research22
 - [源码和离线安装说明](public-source.md)列出配套数据和验证边界。旧版手册提到的部分外部数据需自行取得。
 
 默认示例使用合成时钟，不需要 GPU。实机部署前要核对目标设备、批形状、模型和引擎版本。[NOTICE](../NOTICE) 说明样例来源与许可范围。
+
+## 新任务入口
+
+用 `"$S" guide23 --copy my-study` 复制可编辑的 CSV 和配置。导航中的命令已指向当前安装目录。[任务表](tasks23.md) 列出迁移、逐人解释和自己的数据格式。[分组长度输入](../experiments/workflow22/packed23.md) 无需外部数据。[检查旧回放](check_tree23.md) 会区分逐人屏障成立与可以复用原结果。[链路示例](observer23.md) 展示一名不发 KV 的人怎样改变选择。

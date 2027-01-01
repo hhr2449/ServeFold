@@ -1,6 +1,7 @@
 """The CLI keeps large receipts on disk. Diagnostic comparisons can be run offline."""
 from argparse import ArgumentParser
 import json
+import os
 from pathlib import Path
 import sys
 from time import perf_counter_ns
@@ -10,7 +11,8 @@ from .api import BACKENDS
 
 
 def arguments():
-    parser = ArgumentParser(prog="servefold", description="Scripted CPU replay and cross-engine audit.")
+    parser = ArgumentParser(prog=os.environ.get("SERVEFOLD_AUDIT_PROG", "servefold"),
+                            description="Scripted CPU replay and cross-engine audit.")
     parser.add_argument("--version", action="version", version=__version__)
     subs = parser.add_subparsers(dest="cmd", required=True)
     subs.add_parser("doctor", help="inspect native source pins and Fast runtime without starting an engine")
