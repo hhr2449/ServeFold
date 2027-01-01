@@ -5,7 +5,7 @@
 ## 共享命中和重新准入
 
 ```bash
-python -m sf29 compare examples/demo.json --out shared.json
+./servefold compare examples/demo.json --out shared.json
 ```
 
 三个后端共用 5 个可用页，每页 32 词，最多并发 2 个请求，单步预算 128。alpha 先到，beta 晚一步到，两个 63 词提示的前 32 词相同。两人开始时只需 3 个不同页，持续生成后各需 4 页，共享 1 页仍需 7 页。因容量不足，设计上较晚的 beta 会被抢占。
@@ -15,7 +15,7 @@ python -m sf29 compare examples/demo.json --out shared.json
 ## 双亲汇合
 
 ```bash
-python -m sf29 compare examples/turns.json --out turns-result.json
+./servefold compare examples/turns.json --out turns-result.json
 ```
 
 plan 输出查询信息，结束后 5 ms 发起 catalog、10 ms 发起 stock，两者可并行。answer 保留 plan 和两次查询的生成历史。它的 arrival_ns 是 catalog 结束后 10 ms 与 stock 结束后 5 ms 中较晚的时间。输入中非根请求的零是占位。真实提交可能还要等当前服务步结束，submitted_ns 保留该区别。换部署后，每次根据本次父完成重算。
@@ -23,7 +23,7 @@ plan 输出查询信息，结束后 5 ms 发起 catalog、10 ms 发起 stock，�
 ## 选一个满足时限的配置
 
 ```bash
-python -m sf29 scan examples/scan.json --out choice.json
+./servefold scan examples/scan.json --out choice.json
 ```
 
 scan.json 内嵌同一份 turns 输入。每个请求从其释放到首词最多 10 ms，整图从第一个根到达至最后完成最多 155 ms。四个候选按下表定义，均有 32 页，使用共享前缀。所有请求满足时限后，依次优先页少、单步预算小、槽位少、整图用时短，最后按声明顺序。这个顺序表达本例的资源偏好。

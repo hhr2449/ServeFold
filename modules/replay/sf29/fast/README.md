@@ -4,7 +4,7 @@
 
 ```bash
 bash sf29/fast/build.sh
-python3 -m sf29 run examples/demo.json --backend fast --audit --out fast-demo.json
+./servefold run examples/demo.json --backend fast --audit --out fast-demo.json
 ```
 
 自带二进制可省去第一行。若安装目录只读，可给 build.sh 传入可写输出目录，再把环境变量 SF29_FAST 设为该目录中 fast29 的完整路径。P64 从同目录取 fast29-p64。info(32) 与 info(64) 分别列出两份二进制的摘要。源文件必须随包保留。构建时以 C 排序规则依次列出 src 下的 *.cpp 与 *.hpp 并计算 SHA256 清单摘要，执行时与安装目录核对。回执同时记录二进制摘要。不同工具链可能生成不同的二进制。
