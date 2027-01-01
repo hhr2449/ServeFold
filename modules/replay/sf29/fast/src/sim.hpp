@@ -633,7 +633,7 @@ struct Engine {
    if(cfg.profile&&ctx/db>4095){++diag11.extrap;diag11.extrap_ns+=cfg.profile->coef[3]*db*(ctx/db-4095);}
   }
 #endif
-  
+
   PHASE(state);
   if(cfg.timeout!=INT64_MAX&&elapsed>cfg.timeout-m.now){
    // The batch was already granted. It produces no sample at the hard stop.

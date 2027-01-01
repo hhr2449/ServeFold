@@ -1,5 +1,20 @@
 # ServeFold 快速上手
 
+## V29 原生回放与跨引擎核对
+
+在 Linux 或 WSL 上从 Git 源码运行时，先进入独立模块并构建 Fast。需要 Python 3.12、支持 C++20 的 G++ 和 Bash。下面的命令仅使用合成示例。
+
+```bash
+cd modules/replay
+bash sf29/fast/build.sh
+./servefold run examples/demo.json --backend fast --audit --out out/fast.json
+./servefold explain out/fast.json --out out/fast.html
+```
+
+原生控制还需要[指定的 vLLM CPU 环境](../modules/replay/ENVIRONMENT.md)。详见[回放指南](../modules/replay/README.md)与[版本对应关系](replay-v29.md)。Git 源码不含预编译程序和分发包清单。以下 V22 命令从仓库根目录使用。
+
+## V22 路由与容量规划
+
 ServeFold 在 CPU 上模拟大模型推理服务。给定请求到达、输入输出长度、调度策略和耗时模型，可以逐人查看缓存命中、排队、首词与完成时间。建议先复现一个具体问题，改派一名请求之后，还有哪些人会受影响？
 
 ## 从源码运行

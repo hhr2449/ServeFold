@@ -1,5 +1,11 @@
 # Changes
 
+## V29 · CPU replay development branch
+
+* Added [standalone replay](docs/replay-v29.md) with a C++ Fast engine, a pinned vLLM simulation backend and an isolated CPU wheel reference.
+* Added four opt-in decode acceleration policies, dependency-aware workloads, per-step comparisons and capacity scans.
+* Preserved the V22 root CLI. The V29 module uses its own Python package version, `0.6.0.dev29`. The source tags `servefold-v29-accepted` and `servefold-v29-r1` identify the initial CPU evaluation and the documentation revision.
+
 ## V22-dev.28 · public source snapshot
 
 The simulation implementation is from the V22-dev.28 integration archive. This export adds [upstream case studies](examples/upstream-studies/README.md) and source build instructions. External performance tables and selected trace extracts are omitted. See [distribution notes](docs/public-source.md).
