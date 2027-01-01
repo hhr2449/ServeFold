@@ -1,0 +1,178 @@
+"""The CLI keeps large receipts on disk. Diagnostic comparisons can be run offline."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import sys
+from time import perf_counter_ns
+
+from . import Runner, __version__
+from .api import BACKENDS
+
+
+def arguments():
+    parser = ArgumentParser(prog="servefold", description="Scripted CPU replay and cross-engine audit.")
+    parser.add_argument("--version", action="version", version=__version__)
+    subs = parser.add_subparsers(dest="cmd", required=True)
+    subs.add_parser("doctor", help="inspect native source pins and Fast runtime without starting an engine")
+    for command, helptext in (
+        ("run", "one backend and one input"),
+        ("qwen", "convert a local Qwen JSONL window to a scripted case"),
+        ("compare", "run shared input once per backend and compare against the first"),
+        ("scan", "rank configurations and verify candidates"),
+        ("explain", "write an offline HTML summary of run, compare, diff or scan"),
+        ("batch", "replay JSON Lines cases with one reusable serial session"),
+        ("corpus", "check multiple backends on JSON Lines, saving non-equal cases"),
+        ("diff", "compare two stored receipts without running an engine"),
+        ("reduce", "replay a discrepancy with a bounded request/token reduction"),
+    ):
+        p = subs.add_parser(command, help=helptext)
+        if command == "diff":
+            p.add_argument("left", type=Path)
+            p.add_argument("right", type=Path)
+        else:
+            p.add_argument("input", type=Path)
+        p.add_argument("--out", type=Path, required=True, help="new result file (.jsonl for batch)")
+        if command == "qwen":
+            p.add_argument("--start", type=int, default=0)
+            p.add_argument("--count", type=int, required=True)
+            p.add_argument("--settings", type=Path, help="copy config and clock from an existing case")
+        if command in ("run","batch"):
+            p.add_argument("--backend", choices=BACKENDS, default="native")
+            p.add_argument("--audit", action="store_true")
+        if command in ("compare","diff","reduce","corpus"):
+            p.add_argument("--light", action="store_true", help="compare only the lightweight delivery contract")
+        if command == "corpus":
+            p.add_argument("--keep-all", action="store_true", help="save full receipts even for matches")
+        if command in ("compare", "corpus"):
+            p.add_argument("--backends", nargs="+", choices=BACKENDS, default=["native","hybrid","fast"])
+        if command == "scan":
+            p.add_argument("--receipts", action="store_true", help="archive each run next to the decision")
+        if command == "reduce":
+            p.add_argument("--baseline", type=Path, help="reuse the original pair from a compare report")
+            p.add_argument("--backends", nargs=2, choices=BACKENDS, required=True)
+            p.add_argument("--max-trials", type=int, default=16)
+    return parser.parse_args()
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def brief(receipt):
+    return {k:receipt[k] for k in ("requested_backend","backend","summary","counters","invocation")}
+
+
+def write_line(file, obj):
+    file.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    file.write("\n")
+
+
+def execute(args):
+    level = "light" if getattr(args,"light",False) else "audit"
+    if args.cmd == "qwen":
+        from .trace import qwen
+        settings = read(args.settings) if args.settings else dict(
+            config=dict(page_size=32, pages=2048, budget=2048, max_seqs=16, apc=True, full_isl=True),
+            clock=dict(kind="step", step_ns=5000000))
+        result = qwen(args.input, args.start, args.count, settings["config"], settings["clock"])
+        return result, dict(name=result["name"],requests=args.count), True
+    if args.cmd == "explain":
+        from .render import render
+        page = render(read(args.input))
+        with args.out.open("x",encoding="utf-8") as f:
+            f.write(page)
+        return None, {"rendered":"html"}, True
+    if args.cmd == "diff":
+        from .diff import compare
+        left, right = read(args.left), read(args.right)
+        if not left.get("case_sha256") or not right.get("case_sha256"):
+            raise ValueError("offline diff requires two run receipts with case_sha256")
+        out = compare(left, right, level=level)
+        return out, dict(status=out["status"], first=out["first"]), out["status"]=="equal"
+    with Runner() as engine:
+        if args.cmd == "corpus":
+            from .corpus import check_corpus
+            return check_corpus(engine, args.input, args.out, args.backends, not args.light, args.keep_all)
+        if args.cmd == "batch":
+            count = 0
+            with args.input.open(encoding="utf-8-sig") as inputs, args.out.open("x",encoding="utf-8") as f:
+                for line in inputs:
+                    if not line.strip():
+                        continue
+                    result = engine.run(json.loads(line), args.backend, args.audit)
+                    write_line(f, result)
+                    count += 1
+                if not count:
+                    raise ValueError("empty batch")
+            return None, dict(jobs=count,backend=args.backend), True
+        data = read(args.input)
+        if args.cmd == "run":
+            result = engine.run(data, args.backend, args.audit)
+            return result, brief(result), True
+        if args.cmd == "compare":
+            out = engine.compare(data, args.backends, not args.light)
+            checks = {k:dict(status=x["status"],first=x["first"], problems=x["problems"],
+                             missing=x["missing"][:8]) for k,x in out["checks"].items()}
+            summary = dict(reference=out["reference"], checks=checks,
+                           triage=out.get("triage",{}).get("pattern"),
+                           runs={k:brief(x) for k,x in out["results"].items()})
+            return out, summary, all(x["status"]=="equal" for x in checks.values())
+        if args.cmd == "reduce":
+            from .diff import reduce_case
+            a,b = args.backends
+            def pair(case):
+                return engine.run(case,a,not args.light), engine.run(case,b,not args.light)
+            baseline = None
+            if args.baseline:
+                from .api import fingerprint
+                saved = read(args.baseline)["results"]
+                baseline = saved[a], saved[b]
+                digest = fingerprint(data)
+                for name, receipt in zip((a,b), baseline):
+                    if receipt.get("requested_backend") != name or receipt.get("case_sha256") != digest:
+                        raise ValueError("baseline path or input mismatch")
+            out = reduce_case(data, pair, max_trials=args.max_trials, level=level, baseline=baseline)
+            return out, dict(backends=[a,b],trials=out["trials"]), True
+        if args.receipts:
+            from .api import encoded
+            from .study import scan
+            folder = args.out.with_name(args.out.name + ".runs")
+            folder.mkdir()
+            index = []
+            def record(job, method, audit):
+                receipt = engine.run(job, method, audit)
+                stem = folder / str(len(index)+1)
+                stem.with_suffix(".input.json").write_bytes(encoded(job))
+                path = stem.with_suffix(".json")
+                path.write_bytes(encoded(receipt))
+                index.append(dict(path=path.relative_to(args.out.parent).as_posix(), method=method,
+                                  case_sha256=receipt["case_sha256"]))
+                return receipt
+            result = scan(data, record)
+            result["receipts"] = index
+        else:
+            result = engine.scan(data)
+        return result, {k:result[k] for k in ("status","nomination","recommendation") if k in result}, True
+
+
+def main():
+    args = arguments()
+    if args.cmd == "doctor":
+        from .doctor import inspect_environment
+        print(json.dumps(inspect_environment(), ensure_ascii=False, indent=2))
+        return 0
+    start = perf_counter_ns()
+    try:
+        if args.out.exists():
+            raise FileExistsError(f"output exists: {args.out}")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        result, info, ok = execute(args)
+        if result is not None:
+            with args.out.open("x",encoding="utf-8") as f:
+                write_line(f,result)
+    except (OSError, ValueError, ImportError, KeyError, RuntimeError) as exc:
+        print(f"{type(exc).__name__}: {exc}",file=sys.stderr)
+        return 2
+    print(json.dumps(dict(path=str(args.out),job_wall_ns=perf_counter_ns()-start, **info),
+                     ensure_ascii=False,allow_nan=False))
+    return 0 if ok else 1
