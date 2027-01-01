@@ -1,0 +1,16 @@
+{
+  "schema":"ServeFold.j2compare/1",
+  "input":{"format":"qwen-b","trace":"qwen_traceB_blksz_16.jsonl","start":153600,"limit":32,"speed":3},
+  "system":{
+    "p":[[181,12,5000000,40000,768,768],[181,12,5000000,40000,768,768]],
+    "d":[[1536,12,5000000,40000],[1536,12,5000000,40000]],
+    "wire":{"page_bytes":2359296,"ns_per_page":800000,"setup_ns":100000}
+  },
+  "groups":[[0,0],[1,1]],
+  "placements":[
+    {"name":"paired","policy":"paired"},
+    {"name":"stripe","policy":"stripe"},
+    {"name":"head","policy":"head"}
+  ],
+  "slo":{"ttft_ns":250000000,"e2e_ns":5000000000,"required_percent":95}
+}

@@ -1,0 +1,103 @@
+{
+  "schema": "ServeFold.J2/1",
+  "unit": "ns",
+  "windows": {
+    "window0": {
+      "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+      "kv": [
+        400,
+        528
+      ],
+      "local": 192,
+      "lag": [
+        0,
+        0
+      ],
+      "local_at": 110000000,
+      "ttft_ns": 600000000,
+      "e2e_ns": 685000000
+    },
+    "window1": {
+      "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+      "kv": [
+        400,
+        528
+      ],
+      "local": 192,
+      "lag": [
+        0,
+        150000000
+      ],
+      "local_at": 12000000,
+      "ttft_ns": 600000000,
+      "e2e_ns": 685000000
+    },
+    "window2": {
+      "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+      "kv": [
+        400,
+        528
+      ],
+      "local": 192,
+      "lag": [
+        0,
+        24000000
+      ],
+      "local_at": 23000000,
+      "ttft_ns": 600000000,
+      "e2e_ns": 685000000
+    },
+    "window3": {
+      "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+      "kv": [
+        400,
+        528
+      ],
+      "local": 192,
+      "lag": [
+        72000000,
+        0
+      ],
+      "local_at": 55000000,
+      "ttft_ns": 600000000,
+      "e2e_ns": 685000000
+    },
+    "window4": {
+      "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+      "kv": [
+        400,
+        528
+      ],
+      "local": 192,
+      "lag": [
+        0,
+        64000000
+      ],
+      "local_at": 38000000,
+      "ttft_ns": 600000000,
+      "e2e_ns": 685000000
+    }
+  },
+  "archive": "f779c0fae34bdd88f1eb268b6fa5d6a3b2b2fe1ae6c31d6501e9cb65744ba81f",
+  "seal": "406e306a6377ae9059f75832c902e732f837ab5ff1b6959b1cc0e866b3f04fc9",
+  "addendum": "727ffa28bb2a1bc3854943329d113b0bf42e21d8f2d3dc9a73b223f70ad70185",
+  "predictions": "4704d890c4f18dad230bba74885ea9c94b374fd016bb554d699ca8cb875df6c3",
+  "sensitivity": "85bcc0b8390718f9a81cbfd90f909fc3d9e976c71351ce42535163e26f3425fd",
+  "observations": "5e2c4effc58a311b0ce0b888d274f28081fcaa12119ed1742ebba665872dde38",
+  "resources": {
+    "P": {
+      "rss_kib": 5404304,
+      "user_s": 26.567595,
+      "sys_s": 13.307869,
+      "gpu_peak_bytes": 17150704640,
+      "layers": 36
+    },
+    "D": {
+      "rss_kib": 5405372,
+      "user_s": 32.270508,
+      "sys_s": 16.392197,
+      "gpu_peak_bytes": 17116314624,
+      "layers": 36
+    }
+  }
+}

@@ -1,2 +1,2 @@
 """Build identity shared by the CLI, SDK and search manifest."""
-VERSION = "V22-dev.28"
+VERSION = "0.7.0"

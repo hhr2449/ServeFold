@@ -1,0 +1,21 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic producer withdrawn mid-step while a released consumer finishes in its batch",
+  "p":[[12,2,8,0,48,64],[12,2,8,0,48,64]],
+  "d":[[12,1,6,0]],
+  "wire":{"page_bytes":4,"ns_per_page":1,"policy":"fifo"},
+  "prefill_cache":true,
+  "prefill_coalesce":true,
+  "d_reservation":"step",
+  "route":"resident",
+  "compare":true,
+  "override":{"id":"consumer","attempt":0,"p":0},
+  "slo":{"ttft_ns":16,"e2e_ns":20},
+  "requests":[
+    {"id":"producer","p":64,"d":1,"keys":["A","B","C","D"],"cancel_ns":12},
+    {"id":"gate","p":1,"d":1},
+    {"id":"consumer","p":65,"d":1,"keys":["A","B","C","D"],"parents":[{"id":"gate"}]},
+    {"id":"child","p":65,"d":2,"keys":["A","B","C","D"],"parents":[{"id":"consumer"}]},
+    {"id":"rival","p":1,"d":2,"floor_ns":20}
+  ]
+}

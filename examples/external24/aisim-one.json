@@ -1,0 +1,89 @@
+{
+  "completed_requests": 1,
+  "per_request": [
+    {
+      "admission_count": 2,
+      "admission_history": [
+        {
+          "admission_ordinal": 0,
+          "at_ms": 0.0,
+          "is_readmission": false,
+          "pool": "prefill",
+          "pool_admission_ordinal": 0,
+          "reused_input_tokens": 0
+        },
+        {
+          "admission_ordinal": 1,
+          "at_ms": 9.048576,
+          "is_readmission": false,
+          "pool": "decode",
+          "pool_admission_ordinal": 0,
+          "reused_input_tokens": 0
+        }
+      ],
+      "arrival_time_ms": 0.0,
+      "decode_admit_ms": 9.048576,
+      "decode_reused_input_tokens": 0,
+      "decode_route_overlap_tokens": 0,
+      "decode_worker_idx": 0,
+      "destination_activated_ms": 9.048576,
+      "destination_reserved_ms": 8.0,
+      "dispatched_at_ms": null,
+      "e2e_latency_ms": 33.048576,
+      "first_admission_reused_input_tokens": 0,
+      "first_admit_ms": 0.0,
+      "first_token_ms": 17.048576,
+      "input_length": 16,
+      "itl_ms": 7.999999999999998,
+      "last_token_ms": 33.048576,
+      "output_length": 3,
+      "prefill_admit_ms": 0.0,
+      "prefill_route_overlap_tokens": 0,
+      "prefill_worker_idx": 0,
+      "pressure_record_ordinals": [],
+      "readmission_count": 0,
+      "requested_output_length": 3,
+      "reused_input_tokens": 0,
+      "routing_history": [
+        {
+          "best_available_overlap_blocks": null,
+          "dp_rank": 0,
+          "logical_worker_id": 0,
+          "outcome": "immediate",
+          "overlap_regret_blocks": null,
+          "placement_replica_id": null,
+          "pool": "prefill",
+          "queue_entered_at_ms": null,
+          "queue_wait_ms": 0.0,
+          "released_at_ms": null,
+          "reported_overlap_tokens": 0,
+          "scheduler_id": 0,
+          "selected_overlap_blocks": null
+        },
+        {
+          "best_available_overlap_blocks": null,
+          "dp_rank": 0,
+          "logical_worker_id": 0,
+          "outcome": "immediate",
+          "overlap_regret_blocks": null,
+          "placement_replica_id": null,
+          "pool": "decode",
+          "queue_entered_at_ms": null,
+          "queue_wait_ms": 0.0,
+          "released_at_ms": null,
+          "reported_overlap_tokens": 0,
+          "scheduler_id": 0,
+          "selected_overlap_blocks": null
+        }
+      ],
+      "session_id": "request_1",
+      "source_held_ms": 8.0,
+      "source_released_ms": 9.048576,
+      "terminal_status": "completed",
+      "terminal_time_ms": 33.048576,
+      "ttft_ms": 17.048576,
+      "ttst_ms": 8.0,
+      "turn_index": 0
+    }
+  ]
+}

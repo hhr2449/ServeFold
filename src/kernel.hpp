@@ -381,6 +381,7 @@ struct Conf {
  Flow16* flow=nullptr;
  int calendar=-1;
  i64 policy_event=-1;
+ bool ordered23=false;
  bool gate=true,compound=true,audit_gate=false,wheel=false,trim=false;
  bool atomic_prefill=false, direct=true;
  int retry=2; // 0 decode failures only, 1 first missing key, 2 depth, 3 exact overlap bound

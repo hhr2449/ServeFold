@@ -1,0 +1,45 @@
+{
+  "ticket": {
+    "schema": "ServeFold.bands24/1",
+    "binding": "74a507c65ae94e6dd5cec36951777d4737302cc55f85a0cff267f949a5c72a08",
+    "arm": "urgent",
+    "unit": "ns"
+  },
+  "events": [
+    {
+      "sent": 83300,
+      "received": 21773564,
+      "start": 21963174,
+      "verified": 61022393,
+      "published": 142731868,
+      "registered": 170200183,
+      "first": 192442428,
+      "finish": 263156580,
+      "released": 263198180,
+      "wait": 189610
+    },
+    {
+      "sent": 65470,
+      "received": 29122978,
+      "start": 263385431,
+      "verified": 311751208,
+      "published": 414383665,
+      "registered": 445046267,
+      "first": 466853491,
+      "finish": 537806824,
+      "released": 537842844,
+      "wait": 234262453
+    },
+    {
+      "start": 538295515,
+      "wait": 428295515,
+      "first": 607609004,
+      "finish": 678913248,
+      "released": 678957978
+    }
+  ],
+  "provenance": {
+    "source": "window0-urgent",
+    "archive": "f779c0fae34bdd88f1eb268b6fa5d6a3b2b2fe1ae6c31d6501e9cb65744ba81f"
+  }
+}

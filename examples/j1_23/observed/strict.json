@@ -1,0 +1,12 @@
+{
+  "trace": "trace.csv",
+  "clock": "edges.json",
+  "observed": "observed.json",
+  "route": "kv",
+  "pages": 288,
+  "override": {
+    "id": 2,
+    "instance": 1
+  },
+  "batch_alias": false
+}

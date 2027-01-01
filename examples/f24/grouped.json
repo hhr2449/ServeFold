@@ -1,0 +1,10 @@
+{
+  "schema": "ServeFold.live24/1",
+  "pricing": {"scope":"component_estimate","profile":"profile.json","target":"target.json","reuse":"proportional"},
+  "observability":"requests", "key_pages":11,
+  "first_token":"D", "prefill_cache":true, "d_reservation":"step", "p_release":"step",
+  "p":[[288,1,0,0,768,768]], "d":[[288,1,0,0]],
+  "wire":{"page_bytes":2359296,"policy":"fifo"},
+  "requests":[{"id":"X","p":546,"d":4,"keys":[1]},{"id":"Y","p":546,"d":4,"keys":[1]}],
+  "slo":{"ttft_ns":900000000,"e2e_ns":1100000000}
+}

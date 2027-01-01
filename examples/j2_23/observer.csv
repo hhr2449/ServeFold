@@ -1,0 +1,6 @@
+request_id,arrival_ns,input_length,output_length
+first-west,0,16,2
+first-east,0,16,2
+second-west,1,16,2
+second-east,1,16,2
+observer,2,16,1

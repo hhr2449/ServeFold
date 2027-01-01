@@ -159,7 +159,7 @@ def online(config, trace=None, out=None, *, policy=None, override=None, events=F
         raise ValueError("online expects a JSON object")
     allowed = {"kind", "trace", "pool", "route", "model", "period_ns", "delay_ns", "slo",
                "apc", "admission", "policy", "out", "gpu_hour_cost", "seed", "parameters",
-               "interaction", "lifecycle", "views", "first_send_ns", "publication"}
+               "interaction", "lifecycle", "views", "first_send_ns", "publication", "advance23"}
     if config.keys() - allowed:
         raise ValueError(f"unknown online fields {sorted(config.keys() - allowed)}")
     if config.get("kind", "cluster") != "cluster":
@@ -210,6 +210,11 @@ def online(config, trace=None, out=None, *, policy=None, override=None, events=F
         raise ValueError("expected publication reserved or completed")
     if publication=="completed" and (choose is not None or life or graph):
         raise ValueError("completed publication requires static online built-in routing without pipe views")
+    if "advance23" in config:
+        if publication != "completed" or route != "kv":
+            raise ValueError("advance23 needs completed publication and built-in kv routing")
+        if config["advance23"] not in ("step", "delta", "jump", "wheel", "span", "ring"):
+            raise ValueError("advance23 must be step, delta, jump, wheel, span or ring")
     first_send = config.get("first_send_ns",0)
     if "first_send_ns" in config:
         if type(first_send) is not int or not 0 <= first_send < 2**63:
@@ -253,6 +258,9 @@ def online(config, trace=None, out=None, *, policy=None, override=None, events=F
     # Pipe callbacks select the target themselves. The ABI reserves route code 2 for them.
     bridge_route = "least" if choose is not None else route
     driver = "pipe" if choose is not None else ("published22" if publication=="completed" else "builtin")
+    if "advance23" in config:
+        suffix = config["advance23"]
+        driver = "published23" if suffix == "span" else "published23-" + suffix
     cmd = [BINARY, src, str(meta["apc"]), str(cluster.ADMISSION.index(admission)), clock,
            str(cluster.ROUTES.index(bridge_route)), engine, str(period), str(delay), scenario, requests,
            "--online20", driver, out / "decisions.csv", rule]

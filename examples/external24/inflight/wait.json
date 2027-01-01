@@ -1,0 +1,93 @@
+{
+  "schema": "ServeFold.batch24/1",
+  "base": {
+    "schema": "ServeFold.live24/1",
+    "source": "synthetic private PD clocks",
+    "p": [
+      [
+        32,
+        1,
+        8000000,
+        0,
+        64,
+        64
+      ]
+    ],
+    "d": [
+      [
+        32,
+        1,
+        8000000,
+        0
+      ]
+    ],
+    "wire": {
+      "page_bytes": 4194304,
+      "ns_per_page": 4194304
+    },
+    "requests": [
+      {
+        "id": "r0",
+        "p": 48,
+        "d": 2,
+        "keys": [
+          1,
+          2,
+          3
+        ],
+        "floor_ns": 0
+      },
+      {
+        "id": "r1",
+        "p": 48,
+        "d": 2,
+        "keys": [
+          1,
+          2,
+          4
+        ],
+        "floor_ns": 9000000
+      }
+    ],
+    "d_reservation": "poll",
+    "p_release": "step",
+    "first_token": "D",
+    "prefill_cache": true,
+    "host_pages": 0,
+    "cache": [
+      "local",
+      0
+    ],
+    "audit": false,
+    "observability": "requests",
+    "slo": {
+      "ttft_ns": 37000000,
+      "e2e_ns": 50000000
+    },
+    "inflight_kv": "wait"
+  },
+  "candidates": [
+    {
+      "name": "p1d1"
+    },
+    {
+      "name": "p1d2",
+      "set": {
+        "d": [
+          [
+            32,
+            1,
+            8000000,
+            0
+          ],
+          [
+            32,
+            1,
+            8000000,
+            0
+          ]
+        ]
+      }
+    }
+  ]
+}

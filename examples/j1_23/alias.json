@@ -1,0 +1,6 @@
+{
+  "trace":"alias.csv",
+  "route":"rr",
+  "pool":{"instances":2,"pages":6,"batch":3,"budget":64},
+  "batch_alias":true
+}

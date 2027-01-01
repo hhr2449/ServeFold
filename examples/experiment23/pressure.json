@@ -1,0 +1,82 @@
+{
+  "format": "csv",
+  "trace": "pressure.csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 12
+    },
+    {
+      "start": 12,
+      "limit": 12
+    }
+  ],
+  "candidates": [
+    {
+      "name": "shortest",
+      "route": "least",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 10,
+        "batch": 3,
+        "budget": 64
+      }
+    },
+    {
+      "name": "copy",
+      "route": "least",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 10,
+        "batch": 3,
+        "budget": 64
+      },
+      "transfer": {
+        "page_bytes": 4096,
+        "ns_per_page": 1000000,
+        "shared": true
+      }
+    },
+    {
+      "name": "affinity",
+      "route": "kv",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 10,
+        "batch": 3,
+        "budget": 64
+      }
+    },
+    {
+      "name": "affinity-copy",
+      "route": "kv",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 10,
+        "batch": 3,
+        "budget": 64
+      },
+      "transfer": {
+        "page_bytes": 4096,
+        "ns_per_page": 1000000,
+        "shared": true
+      }
+    }
+  ],
+  "slo": {
+    "ttft_ns": 18000000,
+    "e2e_ns": 60000000,
+    "required_percent": 80
+  },
+  "intervention": {
+    "window": 1,
+    "candidate": "copy",
+    "external_id": "复访-乙",
+    "source_row": 14,
+    "instance": 1
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schema":"ServeFold.batch24/1",
+  "base":{
+    "schema":"ServeFold.live24/1",
+    "source":"synthetic grouped pages, model and tool retries, in-flight cancellation and unreachable work",
+    "observability":"requests",
+    "key_pages":4,
+    "p":[[20,1,0,1,128,128],[20,1,0,1,128,128]],
+    "d":[[24,1,3,0]],
+    "first_token":"D",
+    "d_first_extra_ns":2,
+    "wire":{"page_bytes":4,"ns_per_page":2,"policy":"shared"},
+    "d_reservation":"poll",
+    "p_release":"step",
+    "prefill_cache":true,
+    "slo":{"ttft_ns":20,"e2e_ns":40},
+    "requests":[
+      {"id":"seed","p":65,"d":1,"keys":["A"],"model_timeout_ns":25,"retries":1,"retry_ns":1,
+       "tools":[{"server":0,"duration_ns":3,"timeout_ns":2},{"server":0,"duration_ns":2,"backoff_ns":1}]},
+      {"id":"peer","p":65,"d":2,"keys":["A"],"floor_ns":95},
+      {"id":"join","p":65,"d":2,"keys":["A"],"parents":[{"id":"seed","lag_ns":4},{"id":"peer"}]},
+      {"id":"stop","p":65,"d":2,"keys":["B"],"floor_ns":400,"cancel_ns":468},
+      {"id":"blocked","p":1,"d":1,"parents":[{"id":"stop"}]}
+    ]
+  },
+  "candidates":[
+    {"name":"least"},
+    {"name":"move","set":{"route":"resident","override":{"id":"peer","attempt":0,"p":1}}},
+    {"name":"history","set":{"route":"prefix","override":{"id":"peer","attempt":0,"p":1}},"against":"move"}
+  ]
+}

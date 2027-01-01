@@ -1,0 +1,19 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic negative control with a binding floor",
+  "p":[[4,1,2,0,32,32],[4,1,2,0,32,32]],
+  "d":[[4,1,3,0],[4,1,3,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4,"policy":"shared"},
+  "compare":true,
+  "override":{"id":"worker","attempt":0,"p":0},
+  "slo":{"ttft_ns":3,"e2e_ns":12},
+  "requests":[
+    {"id":"owner","p":1,"d":1,"tools":[{"server":0,"duration_ns":4}]},
+    {"id":"worker","p":1,"d":1,"floor_ns":1,"tools":[
+      {"server":0,"duration_ns":2,"timeout_ns":4},
+      {"server":0,"duration_ns":2,"backoff_ns":1}
+    ]},
+    {"id":"background","floor_ns":9,"p":17,"d":2},
+    {"id":"join","floor_ns":15,"p":16,"d":2,"parents":[{"id":"owner","lag_ns":2},{"id":"worker"}]}
+  ]
+}

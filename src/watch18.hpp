@@ -3,6 +3,7 @@
 // Reference index. Every bit denotes at least one physical copy, including
 // unpinned copies. Removals are reported only on the very last eviction.
 struct PageWatch18 {
+ vector<int>* touched23=nullptr;
  size_t words=0;
  vector<size_t> base;
  vector<uint64_t> bits;
@@ -14,6 +15,7 @@ struct PageWatch18 {
   bits.resize(base.back());
  }
  void change(int j,int g,int start,int end,bool add){
+  if(touched23){touched23->push_back(g);return;}
   uint64_t bit=uint64_t(1)<<(j%64);
   size_t p=base[g]+words*start+j/64;
   for(;start<end;++start,p+=words){

@@ -1,0 +1,9 @@
+{
+  "trace":"reversal.txt",
+  "arrivals":"parents",
+  "compare_arrivals":true,
+  "override":{"id":2,"instance":1},
+  "route":"least",
+  "pool":{"instances":2,"pages":16,"batch":1,"budget":160},
+  "transfer":{"page_bytes":4096,"ns_per_page":1000000}
+}

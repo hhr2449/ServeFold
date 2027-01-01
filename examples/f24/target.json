@@ -1,0 +1,31 @@
+{
+  "gpu": "RTX 4090",
+  "devices": [
+    "122f09677f5a",
+    "7e3449a62c92"
+  ],
+  "tp": 1,
+  "pp": 1,
+  "p": 1,
+  "d": 1,
+  "engine": "vllm",
+  "version": "0.31.0",
+  "torch": "2.13.0+cu130",
+  "dtype": "bfloat16",
+  "model": "Qwen3-8B",
+  "config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+  "connector": "ExampleConnector",
+  "transport": "AF_UNIX",
+  "batch": 1,
+  "budget": 768,
+  "context": 1024,
+  "async_scheduling": false,
+  "page": 16,
+  "page_bytes": 2359296,
+  "header": 3168,
+  "usable_pages": 288,
+  "suffix": 2,
+  "outputs": 4,
+  "first": "D",
+  "scope": "prepared"
+}

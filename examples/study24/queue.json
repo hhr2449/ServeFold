@@ -1,0 +1,89 @@
+{
+  "schema": "ServeFold.batch24/1",
+  "base": {
+    "schema": "ServeFold.live24/1",
+    "source": "Synthetic three-flow example with private prompts and reversed destination readiness",
+    "p": [
+      [
+        32,
+        1,
+        8000000,
+        0,
+        64,
+        64
+      ]
+    ],
+    "d": [
+      [
+        32,
+        1,
+        8000000,
+        0
+      ]
+    ],
+    "wire": {
+      "page_bytes": 5000000,
+      "ns_per_page": 5000000
+    },
+    "host_pages": 0,
+    "first_token": "D",
+    "d_reservation": "poll",
+    "p_release": "step",
+    "prefill_cache": true,
+    "cache": [
+      "local",
+      0
+    ],
+    "inflight_kv": "repeat",
+    "observability": "requests",
+    "audit": false,
+    "slo": {
+      "ttft_ns": 95000000,
+      "e2e_ns": 95000000
+    },
+    "requests": [
+      {
+        "id": "r0",
+        "p": 48,
+        "d": 6,
+        "keys": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "r1",
+        "p": 64,
+        "d": 2,
+        "keys": [
+          11,
+          12,
+          13,
+          14
+        ],
+        "floor_ns": 9000000
+      },
+      {
+        "id": "r2",
+        "p": 16,
+        "d": 2,
+        "keys": [
+          21
+        ],
+        "floor_ns": 18000000
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "name": "ready"
+    },
+    {
+      "name": "reserve",
+      "set": {
+        "d_order": "reserve"
+      }
+    }
+  ]
+}

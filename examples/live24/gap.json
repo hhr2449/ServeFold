@@ -1,0 +1,18 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic missing ancestor after D releases the head of a P path early",
+  "p":[[3,1,0,1,64,64],[3,1,0,1,64,64]],
+  "d":[[8,1,3,0]],
+  "wire":{"page_bytes":4,"ns_per_page":1},
+  "prefill_cache":true,
+  "route":"resident",
+  "override":{"id":"other","attempt":0,"p":1},
+  "slo":{"ttft_ns":17,"e2e_ns":22},
+  "requests":[
+    {"id":"first","p":17,"d":2,"keys":["A"]},
+    {"id":"branch","p":33,"d":2,"keys":["A","B"],"parents":[{"id":"first"}]},
+    {"id":"pressure","p":32,"d":1,"keys":["C","D"],"parents":[{"id":"branch"}]},
+    {"id":"other","p":17,"d":1,"keys":["A"],"parents":[{"id":"pressure"}]},
+    {"id":"probe","p":33,"d":1,"keys":["A","B"],"parents":[{"id":"other"}]}
+  ]
+}

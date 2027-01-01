@@ -1,0 +1,45 @@
+{
+  "schema": "ServeFold.device23/1",
+  "unit": "ns",
+  "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+  "archive": "51b03412ad6ea12116e9b5ae608a965ab79d83b49df505b3afb0b6e840adff26",
+  "anchors": [
+    {
+      "kv": 320,
+      "transfer": 15655176,
+      "verify": 29103014,
+      "publish": 69409290,
+      "register": 23909663,
+      "first": 22546366,
+      "decode": 72484006,
+      "release": 44385
+    },
+    {
+      "kv": 592,
+      "transfer": 30298046,
+      "verify": 55128986,
+      "publish": 128299394,
+      "register": 33857944,
+      "first": 22055889,
+      "decode": 71067468,
+      "release": 38675
+    }
+  ],
+  "training": [
+    "later-barrier",
+    "later-ready",
+    "early-ready",
+    "early-barrier"
+  ],
+  "conditions": {
+    "page": 16,
+    "headers": 3168,
+    "payload_per_page": 2359296,
+    "model_config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "gpus": [
+      "122f09677f5a",
+      "7e3449a62c92"
+    ],
+    "decoder_slots": 1
+  }
+}

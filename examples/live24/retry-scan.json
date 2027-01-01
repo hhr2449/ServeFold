@@ -1,0 +1,20 @@
+{
+  "schema":"ServeFold.batch24/1",
+  "base":{
+    "schema":"ServeFold.live24/1",
+    "source":"synthetic deadline crossed after identical physical first tokens",
+    "p":[[4,1,0,1,32,32]],
+    "d":[[4,1,2,0]],
+    "wire":{"page_bytes":4,"ns_per_page":4},
+    "prefill_cache":true,
+    "slo":{"ttft_ns":20,"e2e_ns":32},
+    "requests":[
+      {"id":"R","p":17,"d":2,"model_timeout_ns":27,"retries":1,"keys":["a"]},
+      {"id":"K","p":1,"d":1,"parents":[{"id":"R"}]}
+    ]
+  },
+  "candidates":[
+    {"name":"ontime"},
+    {"name":"retry","set":{"d":[[4,1,3,0]]}}
+  ]
+}

@@ -1,0 +1,212 @@
+{
+ "problem": "worker_limit",
+ "objective": "goodput",
+ "cap": 2,
+ "percent": 75,
+ "budget_ns": 420,
+ "limits_ns": {
+  "ttft": 20,
+  "e2e": 50
+ },
+ "candidates": [
+  {
+   "id": "low",
+   "axis": 0,
+   "concurrency": 1,
+   "requests": 4
+  },
+  {
+   "id": "wide",
+   "axis": 1,
+   "concurrency": 2,
+   "requests": 4
+  },
+  {
+   "id": "twin",
+   "axis": 2,
+   "concurrency": 2,
+   "requests": 4
+  },
+  {
+   "id": "over",
+   "axis": 3,
+   "concurrency": 3,
+   "requests": 4
+  },
+  {
+   "id": "later",
+   "axis": 4,
+   "concurrency": 2,
+   "requests": 4
+  },
+  {
+   "id": "unseen",
+   "axis": 5,
+   "concurrency": 2,
+   "requests": 4
+  }
+ ],
+ "observations": [
+  {
+   "id": "low",
+   "span_ns": 100,
+   "rows": [
+    {
+     "id": 0,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 1,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 2,
+     "status": "ok",
+     "ttft_ns": 21,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 3,
+     "status": "cancelled"
+    }
+   ]
+  },
+  {
+   "id": "wide",
+   "span_ns": 100,
+   "rows": [
+    {
+     "id": 0,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 1,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 2,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 3,
+     "status": "cancelled"
+    }
+   ]
+  },
+  {
+   "id": "twin",
+   "span_ns": 100,
+   "rows": [
+    {
+     "id": 0,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 1,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 2,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 3,
+     "status": "cancelled"
+    }
+   ]
+  },
+  {
+   "id": "over",
+   "span_ns": 100,
+   "rows": [
+    {
+     "id": 0,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 1,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 2,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 3,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    }
+   ]
+  },
+  {
+   "id": "later",
+   "span_ns": 100,
+   "rows": [
+    {
+     "id": 0,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 1,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 2,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    },
+    {
+     "id": 3,
+     "status": "ok",
+     "ttft_ns": 20,
+     "e2e_ns": 50,
+     "tokens": 2
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic one-wide receiver, second wake during DMA, source still computing at child release",
+  "p":[[4,1,0,1,16,16],[4,1,0,1,16,16]],
+  "d":[[4,1,1,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4,"policy":"shared"},
+  "route":"least",
+  "prefill_cache":true,
+  "d_reservation":"poll",
+  "p_release":"step",
+  "feedback_ns":1,
+  "slo":{"ttft_ns":2,"e2e_ns":9},
+  "requests":[
+    {"id":"first","p":2,"d":2},
+    {"id":"second","p":3,"d":2},
+    {"id":"busy","p":12,"d":1},
+    {"id":"child","p":1,"d":1,"parents":[{"id":"first"}]}
+  ]
+}

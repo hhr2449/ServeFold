@@ -233,6 +233,8 @@ struct Calendar16 {
   // reordering, or freeing at any earlier position can intervene.
   if(e.live.empty()&&(count==c.batch||e.blocked||e.wait.empty())){
    int k=min<i64>(horizon,due()-m.steps);
+   // Leave the due launch on the global agenda to retain CSV order.
+   if(c.ordered23&&k>1&&m.steps+k==due())--k;
    auto cost=[&](i64 h)->WideTime{
     if(c.fixed)return 5000000LL*h;
     if(c.profile)return c.profile->pure(count,sum/count,h);
@@ -245,6 +247,7 @@ struct Calendar16 {
      while(l<u){int mid=(l+u)/2;if(cost(mid)>=delta)u=mid;else l=mid+1;}
      k=l;
     }
+    if(c.ordered23&&k>1&&cost(k)>delta)--k;
    }
    if((i64(free)/count)*P<k){
     int q=free/count,r=free%count,i=0;

@@ -1,0 +1,12 @@
+request_id,arrival_ns,input_length,output_length,prefix
+single-a,0,33,1,11 7
+single-b,0,33,1,22 7
+single-cross,7000000,33,1,22 7
+double-a,20000000,33,1,11 7
+double-b,20000000,33,1,22 7
+return-first,27000000,33,1,22 7
+return-late,27000000,33,1,11 7
+stagger-a,40000000,33,1,11 7
+stagger-b,40000000,33,1,22 7
+early,47000000,33,1,22 7
+late,47600000,33,1,11 7

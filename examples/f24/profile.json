@@ -1,0 +1,150 @@
+{
+  "schema": "ServeFold.pdprice24/1",
+  "unit": "ns",
+  "target": {
+    "gpu": "RTX 4090",
+    "devices": [
+      "122f09677f5a",
+      "7e3449a62c92"
+    ],
+    "tp": 1,
+    "pp": 1,
+    "p": 1,
+    "d": 1,
+    "engine": "vllm",
+    "version": "0.31.0",
+    "torch": "2.13.0+cu130",
+    "dtype": "bfloat16",
+    "model": "Qwen3-8B",
+    "config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "connector": "ExampleConnector",
+    "transport": "AF_UNIX",
+    "batch": 1,
+    "budget": 768,
+    "context": 1024,
+    "async_scheduling": false,
+    "page": 16,
+    "page_bytes": 2359296,
+    "header": 3168,
+    "usable_pages": 288,
+    "suffix": 2,
+    "outputs": 4,
+    "first": "D",
+    "scope": "prepared"
+  },
+  "sources": {
+    "j2cal01": "7a86a3afc06ad9e45b40db0c10d65398706026db9f83af6965deaa650d76a5b8",
+    "j2dev01": "634dca2f459d3d1b1192cc53f895ee0d8910247ec969182925e3c98d9435c3f6"
+  },
+  "input_digest": "33d5dd958362b93feace51c1eb492c6bad201164101e75b335df2a349cb920a8",
+  "anchors": {
+    "P": [
+      {
+        "tokens": 368,
+        "count": 1,
+        "ns": {
+          "prefill": 196166075,
+          "tail": 110550,
+          "pack": 97477087
+        }
+      },
+      {
+        "tokens": 544,
+        "count": 1,
+        "ns": {
+          "prefill": 175995365,
+          "tail": 54460,
+          "pack": 143644989
+        }
+      },
+      {
+        "tokens": 560,
+        "count": 1,
+        "ns": {
+          "prefill": 184440502,
+          "tail": 47960,
+          "pack": 163826400
+        }
+      }
+    ],
+    "remote": [
+      {
+        "tokens": 368,
+        "count": 15,
+        "ns": {
+          "transfer": 18665108,
+          "verify": 33708038,
+          "publish": 72001525,
+          "register": 24856530,
+          "first": 21986904,
+          "decode": 70837673,
+          "release": 29530
+        }
+      },
+      {
+        "tokens": 544,
+        "count": 15,
+        "ns": {
+          "transfer": 28416418,
+          "verify": 49958571,
+          "publish": 107798407,
+          "register": 31185893,
+          "first": 22018454,
+          "decode": 71039073,
+          "release": 28620
+        }
+      }
+    ],
+    "local": [
+      {
+        "tokens": 160,
+        "count": 15,
+        "ns": {
+          "first": 65078261,
+          "decode": 71629534,
+          "release": 36380
+        }
+      },
+      {
+        "tokens": 224,
+        "count": 1,
+        "ns": {
+          "first": 87228926,
+          "decode": 74625941,
+          "release": 37180
+        }
+      }
+    ]
+  },
+  "pooled": {
+    "P": {
+      "count": 3,
+      "ns": {
+        "prefill": 184440502,
+        "tail": 54460,
+        "pack": 143644989
+      }
+    },
+    "remote": {
+      "count": 30,
+      "ns": {
+        "transfer": 22986577,
+        "verify": 49061479,
+        "publish": 100392447,
+        "register": 28020247,
+        "first": 22011499,
+        "decode": 70901758,
+        "release": 28685
+      }
+    },
+    "local": {
+      "count": 16,
+      "ns": {
+        "first": 65591627,
+        "decode": 71690774,
+        "release": 36780
+      }
+    }
+  },
+  "content": "2bd09a9be2b16dbc3b9127474fe4ebc73005769daea9663f3c3e759a24c8a713"
+}

@@ -1,0 +1,14 @@
+{
+  "schema":"ServeFold.j2/1",
+  "p":[[5,3,1,0,48,16]],
+  "d":[[2,1,1,0],[3,1,1,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4},
+  "host_pages":2,
+  "cache":["prefetch",1],
+  "requests":[
+    {"at":0,"p":16,"d":2,"keys":["A"],"dst":0},
+    {"at":6,"p":32,"d":2,"keys":["A","B"],"dst":1},
+    {"at":8,"p":16,"d":2,"keys":["Z"],"dst":0},
+    {"at":32,"p":16,"d":2,"keys":["A"],"dst":0}
+  ]
+}

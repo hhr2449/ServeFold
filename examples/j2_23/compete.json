@@ -1,0 +1,13 @@
+{
+  "schema":"ServeFold.j2/1",
+  "source":"Two decoders, shared bidirectional KV and decode collective",
+  "p":[[2,1,2,0,16,16]],
+  "d":[[2,1,2,0],[2,1,2,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4},
+  "compute":{"d":[4,0]},
+  "requests":[
+    {"at":0,"p":16,"d":2,"dst":0},
+    {"at":0,"p":16,"d":2,"dst":1},
+    {"at":0,"p":16,"d":2,"dst":0}
+  ]
+}

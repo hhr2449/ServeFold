@@ -1,0 +1,271 @@
+{
+  "schema": "ServeFold.batch24/1",
+  "base": {
+    "schema": "ServeFold.live24/1",
+    "source": "H R4",
+    "route": "resident",
+    "first_token": "D",
+    "prefill_cache": true,
+    "p": [
+      [
+        8,
+        1,
+        0,
+        1,
+        64,
+        64
+      ]
+    ],
+    "d": [
+      [
+        8,
+        1,
+        3,
+        0
+      ],
+      [
+        8,
+        1,
+        3,
+        0
+      ]
+    ],
+    "wire": {
+      "page_bytes": 4,
+      "ns_per_page": 4
+    },
+    "slo": {
+      "ttft_ns": 20,
+      "e2e_ns": 22
+    },
+    "requests": [
+      {
+        "id": "甲,17",
+        "p": 17,
+        "d": 2,
+        "keys": [
+          7
+        ],
+        "decoder": 0,
+        "tools": [
+          {
+            "server": 0,
+            "duration_ns": 5
+          }
+        ]
+      },
+      {
+        "id": "009",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 0,
+        "parents": [
+          {
+            "id": "甲,17",
+            "lag_ns": 0
+          }
+        ],
+        "tools": [
+          {
+            "server": 0,
+            "duration_ns": 12
+          }
+        ]
+      },
+      {
+        "id": "C",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 0,
+        "parents": [
+          {
+            "id": "甲,17",
+            "lag_ns": 0
+          }
+        ],
+        "tools": [
+          {
+            "server": 0,
+            "duration_ns": 3,
+            "timeout_ns": 5
+          },
+          {
+            "server": 1,
+            "duration_ns": 2,
+            "backoff_ns": 1
+          }
+        ]
+      },
+      {
+        "id": "汇合",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 0,
+        "parents": [
+          {
+            "id": "009",
+            "lag_ns": 1
+          },
+          {
+            "id": "C",
+            "lag_ns": 4
+          }
+        ],
+        "floor_ns": 60
+      },
+      {
+        "id": "撤回",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 1,
+        "parents": [
+          {
+            "id": "C",
+            "lag_ns": 4
+          }
+        ],
+        "cancel_ns": 68
+      },
+      {
+        "id": "不可达",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 0,
+        "parents": [
+          {
+            "id": "汇合",
+            "lag_ns": 0
+          },
+          {
+            "id": "撤回",
+            "lag_ns": 0
+          }
+        ]
+      },
+      {
+        "id": "重试",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 1,
+        "parents": [
+          {
+            "id": "汇合",
+            "lag_ns": 2
+          }
+        ],
+        "model_timeout_ns": 10,
+        "retries": 1
+      },
+      {
+        "id": "末页",
+        "p": 16,
+        "d": 1,
+        "keys": [
+          7
+        ],
+        "decoder": 1,
+        "parents": [
+          {
+            "id": "汇合",
+            "lag_ns": 0
+          },
+          {
+            "id": "重试",
+            "lag_ns": 0
+          }
+        ]
+      }
+    ],
+    "observability": "requests"
+  },
+  "candidates": [
+    {
+      "name": "extra",
+      "set": {
+        "d": [
+          [
+            8,
+            1,
+            2,
+            0
+          ],
+          [
+            8,
+            1,
+            1,
+            0
+          ],
+          [
+            8,
+            1,
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "base"
+    },
+    {
+      "name": "choice",
+      "set": {
+        "d": [
+          [
+            8,
+            1,
+            2,
+            0
+          ],
+          [
+            8,
+            1,
+            3,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "quicker",
+      "set": {
+        "d": [
+          [
+            8,
+            1,
+            2,
+            0
+          ],
+          [
+            8,
+            1,
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "unavailable",
+      "freeze_from": "base"
+    }
+  ]
+}

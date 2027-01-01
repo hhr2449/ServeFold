@@ -1,0 +1,4 @@
+{"step":3,"rank":0,"dp_rank":0,"tp_rank":0,"local_index":0,"input":256,"output":[48,73,390],"n_sampling":3,"validate":false}
+{"step":3,"rank":1,"dp_rank":1,"tp_rank":0,"local_index":0,"input":448,"output":[110,9],"n_sampling":2,"validate":false}
+{"step":3,"rank":0,"dp_rank":0,"tp_rank":0,"local_index":1,"input":448,"output":[9,19],"n_sampling":2,"validate":false}
+{"step":3,"rank":1,"dp_rank":1,"tp_rank":0,"local_index":1,"input":128,"output":[72,64,93],"n_sampling":3,"validate":false}

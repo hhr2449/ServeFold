@@ -1,0 +1,66 @@
+{
+  "trace": "../research22/two-windows.csv",
+  "format": "csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 6
+    },
+    {
+      "start": 6,
+      "limit": 6
+    }
+  ],
+  "candidates": [
+    {
+      "name": "load",
+      "pool": {
+        "instances": 2,
+        "pages": 16,
+        "batch": 2,
+        "budget": 64
+      },
+      "route": "least",
+      "model": "position"
+    },
+    {
+      "name": "cache",
+      "pool": {
+        "instances": 2,
+        "pages": 16,
+        "batch": 2,
+        "budget": 64
+      },
+      "route": "kv",
+      "model": "position"
+    },
+    {
+      "name": "move",
+      "pool": {
+        "instances": 2,
+        "pages": 16,
+        "batch": 2,
+        "budget": 64
+      },
+      "route": "least",
+      "model": "position",
+      "transfer": {
+        "ns_per_page": 1000000,
+        "page_bytes": 4096,
+        "shared": true
+      }
+    }
+  ],
+  "slo": {
+    "ttft_ns": 20000000,
+    "e2e_ns": 30000000,
+    "required_percent": 80
+  },
+  "intervention": {
+    "window": 1,
+    "candidate": "load",
+    "external_id": "beta-00",
+    "source_row": 6,
+    "instance": 1
+  }
+}

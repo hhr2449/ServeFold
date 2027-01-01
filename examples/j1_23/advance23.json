@@ -1,0 +1,8 @@
+{
+  "trace": "requests.csv",
+  "pool": {"instances": 2, "pages": 4, "batch": 2, "budget": 32},
+  "route": "rr",
+  "model": "position",
+  "advance23": "combined",
+  "transfer": {"page_bytes": 4096, "ns_per_page": 1000000}
+}

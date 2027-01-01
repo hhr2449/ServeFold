@@ -1,0 +1,36 @@
+{
+  "trace": "../j1_23/tp1.csv",
+  "format": "csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 4
+    }
+  ],
+  "candidates": [
+    {
+      "name": "kv",
+      "pool": {
+        "instances": 2,
+        "pages": 144,
+        "batch": 12,
+        "budget": 384
+      },
+      "model": "tp1-4090",
+      "route": "kv",
+      "advance23": "buffer"
+    }
+  ],
+  "slo": {
+    "ttft_ns": 300000000,
+    "e2e_ns": 900000000,
+    "required_percent": 90
+  },
+  "intervention": {
+    "window": 0,
+    "external_id": "cut",
+    "source_row": 2,
+    "candidate": "kv",
+    "instance": 1
+  }
+}

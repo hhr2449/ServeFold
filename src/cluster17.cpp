@@ -26,6 +26,8 @@
 #include "input22.hpp"
 #include "route17.hpp"
 #include "published22.hpp"
+#include "fast23.hpp"
+#include "live23.hpp"
 #include <bit>
 #include <filesystem>
 
@@ -45,6 +47,7 @@ struct Options {
  Cut18 price{};
  Online20* bridge=nullptr;
  sf22::Exact* exact=nullptr;
+ Live23 graph23;
  bool priced()const{return method=="kv-price"||method=="kv-prices";}
  bool plane()const{return method=="kv-prices"||method=="kv-plane"||method=="kv-plane-branch"||method=="kv-plane-deep";}
  bool gated()const{return method.starts_with("kv-limit")||frontier()||plane();}
@@ -373,6 +376,7 @@ template<class M>struct Fleet {
   }
  }
  vector<Published22> published;
+ vector<Commit23> commit23;
  void progress(i64 cut){
   ++boundaries;
   if(!opt.ordered()){
@@ -385,7 +389,8 @@ template<class M>struct Fleet {
   while(!agenda.empty()&&(cut<0||agenda.top().first<cut)){
    auto [t,j]=agenda.top();agenda.pop();++pops;
    auto& x=*actors[j];x.until=cut;x.cfg.policy_event=cut;
-   if(!published.empty())published[j].before_step(x,a.widths.size());
+   if(!commit23.empty())commit23[j].next(x,published[j],opt.bridge->sparse23,cut<0);
+   else if(!published.empty())published[j].before_step(x,a.widths.size());
    x.advance(t);schedule(j);
   }
  }
@@ -557,6 +562,13 @@ template<class M>struct Fleet {
  void online20(){
   auto& b=*opt.bridge;
   if(b.published22)published.resize(count);
+  if(b.dirty23){
+   commit23.resize(count);
+   for(int j=0;j<count;++j){
+    actors[j]->tape.dense=false;
+    commit23[j].init(*actors[j],published[j],a.widths.size());
+   }
+  }
   b.start(a.count(),count);
   if(b.event_path!="-")out.observer=&b;
   i64 last=-1;
@@ -643,7 +655,8 @@ template<class M>struct Fleet {
   }
   if(opt.bridge){
    mem.output+=bridge_bytes;
-   mem.work+=capacity_bytes(published);
+   mem.work+=capacity_bytes(published)+capacity_bytes(commit23);
+   for(const auto& v:commit23)mem.work+=capacity_bytes(v.changed);
    for(const auto& v:published)mem.work+=capacity_bytes(v.prior);
    mem.work+=capacity_bytes(opt.bridge->workers)+capacity_bytes(opt.bridge->events);
   }
@@ -754,9 +767,17 @@ template<class M>struct Fleet {
    for(auto& x:actors)committed+=x->prefill_delta22;
    cout<<",\"committed_prefill_tokens\":"<<committed;
   }
+  if(!commit23.empty()){
+   i64 updates=0,groups=0;
+   for(const auto& v:commit23){updates+=v.updates;groups+=v.inspected;}
+   cout<<",\"commits23\":"<<updates<<",\"groups23\":"<<groups;
+  }
   if(out.exact)cout<<",\"exact22\":"<<summary.str();
   if(conf[0].fees)conf[0].fees->report(cout);
   mem.report(cout,conf[0],sizeof(*this)+capacity_bytes(actors)+actors.size()*sizeof(Actor<M>));
+  if(opt.graph23.enabled)cout<<",\"groups23\":"<<opt.graph23.groups<<",\"kept23\":"<<opt.graph23.kept
+      <<",\"dropped23\":"<<opt.graph23.dropped<<",\"read23\":"<<opt.graph23.read_s
+      <<",\"prune23\":"<<opt.graph23.prune_s;
   cout<<",\"init_s\":"<<sec(start,init)<<",\"run_s\":"<<sec(init,end)<<",\"metrics_s\":"<<sec(end,Clock::now())
       <<",\"actors\":["<<detail.str()<<"]}\n";
   return {ttft,e2e};
@@ -834,6 +855,9 @@ int main(int argc,char** argv)try{
  if(opt.period<0||opt.delay<0||opt.route<RR||opt.route>KV||c.reserve<0||c.reserve>3)
   throw invalid_argument("invalid routing or admission");
  unique_ptr<Online20> bridge;
+ opt.graph23.enabled=method=="kv-live-fast23";
+ if(opt.graph23.enabled&&(!online||string_view(argv[12])!="builtin"||c.reserve||string_view(argv[14])!="-"))
+  throw invalid_argument("live23 needs built-in online graph placement without override, admission known");
  bool elastic=method=="elastic20";
  if(elastic){
   if(!online||opt.period||opt.delay||opt.scenario=="-"||string_view(argv[12])!="builtin")
@@ -841,7 +865,7 @@ int main(int argc,char** argv)try{
   c.auxiliary_bytes+=filesystem::file_size(opt.scenario);
  }
  if(online){
-  bool graph=method=="kv-live-step";
+  bool graph=method=="kv-live-step"||opt.graph23.enabled;
   if((!graph&&!elastic&&method!="reference")||(opt.route!=RR&&opt.route!=Least&&opt.route!=KV)||
      (clock!="position"&&(graph||clock.starts_with("@")||(clock!="stages"&&!filesystem::is_regular_file(clock))))||
      (graph?(opt.scenario=="-"||!c.apc):(!elastic&&opt.scenario!="-")))
@@ -887,8 +911,14 @@ int main(int argc,char** argv)try{
  if(fees)c.calendar=0;
  c.wheel=method=="wheel";c.trim=true;
  c.gate=method=="adaptive";
+ if(opt.graph23.enabled){c.ordered23=true;c.mixed_jump=false;}
+ if(bridge&&bridge->dirty23){
+  c.ordered23=true;c.jump=bridge->span23;c.mixed_jump=false;
+  c.calendar=bridge->wheel23?1:0;c.wheel=bridge->wheel23;
+ }
  Input a;
- if((!compact||!supports22(method)||!compact22(a,path,c.apc))&&!flat16(a,path,c.apc,true))a=Input(path,c.apc,true);
+ if(opt.graph23.enabled)opt.graph23.load(a,path);
+ else if((!compact||!supports22(method)||!compact22(a,path,c.apc))&&!flat16(a,path,c.apc,true))a=Input(path,c.apc,true);
  for(int w:a.widths)if(w>strong_width)throw invalid_argument("path too wide");
  int n=a.count(),need=0;i64 last=0;
  if(n<1||!a.size.empty())throw invalid_argument("cluster needs external requests");

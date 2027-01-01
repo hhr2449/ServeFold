@@ -1,0 +1,448 @@
+{
+  "schema": "ServeFold.device23/1",
+  "unit": "ns",
+  "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+  "archive": "634dca2f459d3d1b1192cc53f895ee0d8910247ec969182925e3c98d9435c3f6",
+  "anchors": [
+    {
+      "kv": 368,
+      "transfer": 18665108,
+      "verify": 33708038,
+      "publish": 72001525,
+      "register": 24856530,
+      "first": 21986904,
+      "decode": 70837673,
+      "release": 29530
+    },
+    {
+      "kv": 544,
+      "transfer": 28416418,
+      "verify": 49958571,
+      "publish": 107798407,
+      "register": 31185893,
+      "first": 22018454,
+      "decode": 71039073,
+      "release": 28620
+    }
+  ],
+  "training": [
+    "window0-ready",
+    "window0-urgent",
+    "window0-long",
+    "window1-urgent",
+    "window1-long",
+    "window1-ready",
+    "window2-long",
+    "window2-ready",
+    "window2-urgent",
+    "window3-ready",
+    "window3-urgent",
+    "window3-long",
+    "window4-urgent",
+    "window4-long",
+    "window4-ready"
+  ],
+  "conditions": {
+    "page": 16,
+    "headers": 3168,
+    "payload_per_page": 2359296,
+    "model_config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "gpus": [
+      "122f09677f5a",
+      "7e3449a62c92"
+    ],
+    "decoder_slots": 1
+  },
+  "local": [
+    {
+      "tokens": 160,
+      "first": 65078261,
+      "finish": 137667198,
+      "released": 137706138
+    },
+    {
+      "tokens": 224,
+      "first": 87228926,
+      "finish": 161854867,
+      "released": 161892047
+    }
+  ],
+  "calibration": "7a86a3afc06ad9e45b40db0c10d65398706026db9f83af6965deaa650d76a5b8",
+  "stress": [
+    [
+      {
+        "transfer": 10226500,
+        "verify": -209681,
+        "publish": 1130682,
+        "register": -124450,
+        "first": 812162,
+        "decode": 588751,
+        "release": 55450
+      },
+      {
+        "transfer": 9803879,
+        "verify": -509471,
+        "publish": 0,
+        "register": -862672,
+        "first": -13910,
+        "decode": 268721,
+        "release": 0
+      },
+      {
+        "first": 16399883,
+        "finish": 15562961,
+        "released": 15572661
+      }
+    ],
+    [
+      {
+        "transfer": 2672425,
+        "verify": 0,
+        "publish": 0,
+        "register": 65621,
+        "first": 1019212,
+        "decode": -46930,
+        "release": -1340
+      },
+      {
+        "transfer": 855701,
+        "verify": 165600,
+        "publish": -6921174,
+        "register": -227540,
+        "first": 450271,
+        "decode": -258290,
+        "release": -1090
+      },
+      {
+        "first": 13177017,
+        "finish": 12588794,
+        "released": 12631244
+      }
+    ],
+    [
+      {
+        "transfer": 0,
+        "verify": -98650,
+        "publish": -1789873,
+        "register": -413851,
+        "first": -30280,
+        "decode": 0,
+        "release": 0
+      },
+      {
+        "transfer": -5444461,
+        "verify": -254291,
+        "publish": 474871,
+        "register": -1181832,
+        "first": 189661,
+        "decode": 2641655,
+        "release": 7761
+      },
+      {
+        "first": -2470214,
+        "finish": -3810568,
+        "released": -3816608
+      }
+    ],
+    [
+      {
+        "transfer": -2890557,
+        "verify": 14965820,
+        "publish": 4414109,
+        "register": 130760,
+        "first": -368750,
+        "decode": -274960,
+        "release": -1620
+      },
+      {
+        "transfer": 33985988,
+        "verify": -174371,
+        "publish": -4763699,
+        "register": 768951,
+        "first": 758092,
+        "decode": 0,
+        "release": 130
+      },
+      {
+        "first": -78850,
+        "finish": -2109725,
+        "released": -2115615
+      }
+    ],
+    [
+      {
+        "transfer": 437531,
+        "verify": -30810,
+        "publish": -2430,
+        "register": -409041,
+        "first": -100849,
+        "decode": 64860,
+        "release": -1740
+      },
+      {
+        "transfer": -5415221,
+        "verify": -288871,
+        "publish": -2210224,
+        "register": 556661,
+        "first": 109660,
+        "decode": -287790,
+        "release": 2120
+      },
+      {
+        "first": -1074752,
+        "finish": -2499815,
+        "released": -2489615
+      }
+    ],
+    [
+      {
+        "transfer": 96040,
+        "verify": 30990,
+        "publish": -1451303,
+        "register": 242561,
+        "first": -106900,
+        "decode": -147491,
+        "release": -1400
+      },
+      {
+        "transfer": 5654330,
+        "verify": 0,
+        "publish": 2561536,
+        "register": -167411,
+        "first": -33969,
+        "decode": 1926184,
+        "release": 5060
+      },
+      {
+        "first": -3619037,
+        "finish": -4578440,
+        "released": -4581080
+      }
+    ],
+    [
+      {
+        "transfer": -121391,
+        "verify": -85720,
+        "publish": -2157814,
+        "register": -400851,
+        "first": 0,
+        "decode": -294721,
+        "release": -1960
+      },
+      {
+        "transfer": -2076725,
+        "verify": 628391,
+        "publish": -7890746,
+        "register": 298351,
+        "first": 355081,
+        "decode": -138090,
+        "release": -960
+      },
+      {
+        "first": 1026732,
+        "finish": 317100,
+        "released": 313140
+      }
+    ],
+    [
+      {
+        "transfer": -483881,
+        "verify": 463321,
+        "publish": -1303013,
+        "register": 120171,
+        "first": -27940,
+        "decode": -713912,
+        "release": -3149
+      },
+      {
+        "transfer": 5531240,
+        "verify": 1874164,
+        "publish": 3257657,
+        "register": 3871217,
+        "first": -34390,
+        "decode": 1130003,
+        "release": -2090
+      },
+      {
+        "first": -4281898,
+        "finish": -5911272,
+        "released": -5914942
+      }
+    ],
+    [
+      {
+        "transfer": -4391009,
+        "verify": 238200,
+        "publish": 5205301,
+        "register": -161060,
+        "first": 43710,
+        "decode": 2325965,
+        "release": 5390
+      },
+      {
+        "transfer": -7074135,
+        "verify": 11101572,
+        "publish": -6165592,
+        "register": -974922,
+        "first": -48540,
+        "decode": -108030,
+        "release": -1940
+      },
+      {
+        "first": 0,
+        "finish": -1349073,
+        "released": -1354663
+      }
+    ],
+    [
+      {
+        "transfer": 22512805,
+        "verify": -136040,
+        "publish": -1992135,
+        "register": 1179903,
+        "first": 134820,
+        "decode": 57791,
+        "release": 1470
+      },
+      {
+        "transfer": 0,
+        "verify": -45140,
+        "publish": -3636387,
+        "register": -993563,
+        "first": -144519,
+        "decode": -249031,
+        "release": -109
+      },
+      {
+        "first": 13137807,
+        "finish": 19890560,
+        "released": 19891470
+      }
+    ],
+    [
+      {
+        "transfer": 4297678,
+        "verify": 230611,
+        "publish": 24400,
+        "register": -107100,
+        "first": -133130,
+        "decode": 742781,
+        "release": 6540
+      },
+      {
+        "transfer": -220932,
+        "verify": 3880,
+        "publish": -2199464,
+        "register": 57360,
+        "first": 90590,
+        "decode": 684152,
+        "release": -2090
+      },
+      {
+        "first": 12845776,
+        "finish": 17612994,
+        "released": 17610094
+      }
+    ],
+    [
+      {
+        "transfer": -857072,
+        "verify": -39440,
+        "publish": -1677353,
+        "register": 0,
+        "first": -367321,
+        "decode": -282301,
+        "release": 3781
+      },
+      {
+        "transfer": -2574426,
+        "verify": 127300,
+        "publish": 1040353,
+        "register": 0,
+        "first": -138320,
+        "decode": -379981,
+        "release": 1620
+      },
+      {
+        "first": 1482263,
+        "finish": 0,
+        "released": 0
+      }
+    ],
+    [
+      {
+        "transfer": -4283969,
+        "verify": 1095892,
+        "publish": 4671760,
+        "register": 452240,
+        "first": 511392,
+        "decode": -281941,
+        "release": -1740
+      },
+      {
+        "transfer": -2664906,
+        "verify": -30261,
+        "publish": 13542458,
+        "register": -785952,
+        "first": 1423203,
+        "decode": 1802794,
+        "release": 11850
+      },
+      {
+        "first": 13778208,
+        "finish": 14737639,
+        "released": 14737249
+      }
+    ],
+    [
+      {
+        "transfer": 651261,
+        "verify": -162610,
+        "publish": 44760940,
+        "register": 228681,
+        "first": 540621,
+        "decode": 1534533,
+        "release": 7120
+      },
+      {
+        "transfer": 7550034,
+        "verify": -239971,
+        "publish": 10212891,
+        "register": 3270,
+        "first": -248560,
+        "decode": -103950,
+        "release": -1030
+      },
+      {
+        "first": -519041,
+        "finish": -2320565,
+        "released": -2323125
+      }
+    ],
+    [
+      {
+        "transfer": -4974471,
+        "verify": 854312,
+        "publish": 5410671,
+        "register": -214930,
+        "first": 550761,
+        "decode": 7940,
+        "release": 4610
+      },
+      {
+        "transfer": 13657387,
+        "verify": 11372332,
+        "publish": 1047653,
+        "register": 42430,
+        "first": 0,
+        "decode": 837482,
+        "release": 3090
+      },
+      {
+        "first": -142730,
+        "finish": 760821,
+        "released": 759931
+      }
+    ]
+  ]
+}

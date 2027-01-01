@@ -1,0 +1,28 @@
+{
+  "schema":"ServeFold.batch24/1",
+  "base":{
+    "schema":"ServeFold.live24/1",
+    "source":"synthetic staged prices for dependent cold, full-prefix and partial-prefix requests",
+    "p":[[6,1,2,0,48,48]],
+    "p_prices_ns":[[1,3],[17,7],[33,12]],
+    "d":[[10,1,4,0]],
+    "first_token":"D",
+    "d_first_extra_ns":5,
+    "d_reservation":"poll",
+    "p_release":"step",
+    "wire":{"page_bytes":16,"ns_per_page":2,"policy":"fifo"},
+    "observability":"compact",
+    "slo":{"ttft_ns":19,"e2e_ns":23},
+    "requests":[
+      {"id":"a","p":33,"d":2,"keys":["A","B"]},
+      {"id":"b","p":33,"d":2,"keys":["A","B"],"parents":[{"id":"a"}]},
+      {"id":"c","p":33,"d":2,"keys":["A","C"],"parents":[{"id":"b"}]}
+    ]
+  },
+  "candidates":[
+    {"name":"cold"},
+    {"name":"hot","set":{"prefill_cache":true}},
+    {"name":"fixed","set":{"prefill_cache":true},"freeze_from":"cold","against":"hot"},
+    {"name":"noExtra","set":{"prefill_cache":true,"d_first_extra_ns":0},"against":"hot"}
+  ]
+}

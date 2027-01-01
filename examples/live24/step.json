@@ -1,0 +1,16 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic receipt inside a decode step with two independent routing probes",
+  "p":[[4,1,2,0,16,16],[4,1,1,0,16,16]],
+  "d":[[8,1,10,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4,"policy":"fifo"},
+  "prefill_cache":true,
+  "d_reservation":"step",
+  "slo":{"ttft_ns":1,"e2e_ns":28},
+  "requests":[
+    {"id":"second","p":1,"d":2},
+    {"id":"first","p":1,"d":3},
+    {"id":"early","floor_ns":10,"p":1,"d":1},
+    {"id":"late","floor_ns":17,"p":1,"d":1}
+  ]
+}

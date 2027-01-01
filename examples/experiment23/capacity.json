@@ -1,0 +1,39 @@
+{
+  "format": "csv",
+  "trace": "capacity.csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 5
+    }
+  ],
+  "candidates": [
+    {
+      "name": "tiny",
+      "route": "least",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 2,
+        "batch": 3,
+        "budget": 64
+      }
+    },
+    {
+      "name": "roomy",
+      "route": "least",
+      "model": "position",
+      "pool": {
+        "instances": 2,
+        "pages": 10,
+        "batch": 3,
+        "budget": 64
+      }
+    }
+  ],
+  "slo": {
+    "ttft_ns": 25000000,
+    "e2e_ns": 100000000,
+    "required_percent": 80
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "trace": "inflight.csv",
+  "format": "csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 3
+    },
+    {
+      "start": 3,
+      "limit": 4
+    },
+    {
+      "start": 7,
+      "limit": 4
+    }
+  ],
+  "candidates": [
+    {
+      "name": "compute",
+      "pool": {
+        "instances": 2,
+        "pages": 5,
+        "batch": 1,
+        "budget": 48
+      },
+      "route": "rr",
+      "model": "position"
+    },
+    {
+      "name": "reuse",
+      "pool": {
+        "instances": 2,
+        "pages": 5,
+        "batch": 1,
+        "budget": 48
+      },
+      "route": "rr",
+      "model": "position",
+      "transfer": {
+        "ns_per_page": 420000,
+        "page_bytes": 4096,
+        "shared": true
+      }
+    }
+  ],
+  "slo": {
+    "ttft_ns": 6450000,
+    "e2e_ns": 6450000,
+    "required_percent": 100
+  },
+  "intervention": {
+    "window": 1,
+    "candidate": "reuse",
+    "external_id": "return-late",
+    "source_row": 6,
+    "instance": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic D slot pressure changes a later visible P decision",
+  "p":[[4,1,2,0,16,16],[4,1,8,0,16,16]],
+  "d":[[8,1,5,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4},
+  "d_reservation":"slots",
+  "observability":"compact",
+  "slo":{"ttft_ns":5,"e2e_ns":15},
+  "requests":[
+    {"id":"slow","p":1,"d":3},
+    {"id":"next","floor_ns":6,"p":1,"d":2},
+    {"id":"probe","floor_ns":14,"p":1,"d":1},
+    {"id":"join","p":1,"d":2,"parents":[{"id":"slow"},{"id":"probe"}]}
+  ]
+}

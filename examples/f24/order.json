@@ -1,0 +1,183 @@
+{
+  "schema": "ServeFold.live24/1",
+  "pricing": {
+    "scope": "component_estimate",
+    "profile": "profile.json",
+    "target": "target.json",
+    "reuse": "proportional"
+  },
+  "observability": "requests",
+  "key_pages": 11,
+  "first_token": "D",
+  "prefill_cache": true,
+  "d_reservation": "pages",
+  "p_release": "step",
+  "host_pages": 0,
+  "p": [
+    [
+      288,
+      1,
+      0,
+      0,
+      768,
+      768
+    ]
+  ],
+  "d": [
+    [
+      288,
+      1,
+      0,
+      0
+    ]
+  ],
+  "wire": {
+    "page_bytes": 2359296,
+    "policy": "shared"
+  },
+  "requests": [
+    {
+      "id": "r0",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r1",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r2",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r3",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r4",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r5",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r6",
+      "p": 546,
+      "d": 4
+    },
+    {
+      "id": "r7",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r8",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r9",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r10",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r11",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r12",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r13",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r14",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r15",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ]
+    },
+    {
+      "id": "r16",
+      "p": 546,
+      "d": 4
+    },
+    {
+      "id": "r17",
+      "p": 546,
+      "d": 4,
+      "keys": [
+        1
+      ],
+      "floor_ns": 300000000
+    }
+  ],
+  "slo": {
+    "ttft_ns": 5200000000,
+    "e2e_ns": 5500000000
+  }
+}

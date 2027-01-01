@@ -1,0 +1,11 @@
+{
+  "trace": "segments.csv",
+  "route": "rr",
+  "pool": {"instances": 2, "batch": 4, "budget": 128, "pages": 12},
+  "transfer": {"page_bytes": 4096, "ns_per_page": 280000, "shared": true},
+  "thresholds": [1, 2, 3, 4, 5],
+  "contracts": [
+    {"ttft_ns": 7300000, "e2e_ns": 35000000, "required_percent": 80, "budget_gpu_ns": 1300000000},
+    {"ttft_ns": 9000000, "e2e_ns": 35000000, "required_percent": 100, "budget_gpu_ns": 1300000000}
+  ]
+}

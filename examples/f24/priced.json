@@ -1,0 +1,9 @@
+{
+  "schema":"ServeFold.live24/1",
+  "pricing": {"scope":"component_estimate","profile":"profile.json","target":"target.json"},
+  "first_token": "D",
+  "p": [[288,1,0,0,768,768]],
+  "d": [[288,1,0,0]],
+  "wire": {"page_bytes":2359296,"policy":"fifo"},
+  "requests": [{"id":"X","p":370,"d":4}]
+}

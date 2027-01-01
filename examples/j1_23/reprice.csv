@@ -1,0 +1,5 @@
+request_id,arrival_ns,input_length,output_length,prefix
+origin_a,0,17,1,11
+origin_b,0,17,1,22
+east,6000000,17,1,22
+west,6000000,17,1,11

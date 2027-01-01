@@ -12,6 +12,7 @@ struct Online20 {
  void* library=nullptr;
  Fn callback=nullptr;
  bool pipe=false,published22=false;
+ bool dirty23=false,sparse23=false,span23=false,wheel23=false;
  int replace=-1,target=-1,ordinal=0;
  string decision_path,event_path;
  ofstream decisions;
@@ -41,7 +42,16 @@ struct Online20 {
     throw invalid_argument("online20 requires distinct input and output files");
    paths.push_back(p);
   }
-  if(policy=="published22"){
+  if(policy=="published23-step"||policy=="published23-delta"||
+     policy=="published23-jump"||policy=="published23-wheel"||
+     policy=="published23"||policy=="published23-ring"){
+   if(string_view(argv[6])!="reference"||route!=5)
+    throw invalid_argument("published23 requires reference and KV");
+   published22=dirty23=true;
+   sparse23=policy=="published23-delta"||policy=="published23"||policy=="published23-ring";
+   wheel23=policy=="published23-wheel"||policy=="published23-ring";
+   span23=wheel23||policy=="published23-jump"||policy=="published23";
+  }else if(policy=="published22"){
    if(string_view(argv[6])!="reference")throw invalid_argument("published22 requires reference");
    published22=true;
   }else if(policy=="pipe")pipe=true;

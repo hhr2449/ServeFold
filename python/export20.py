@@ -8,7 +8,7 @@ import zipfile
 
 from api18 import load, save
 from study20 import prepare, signature, software, study
-from windows20 import ranking_protocol, read_studies, windows
+from windows20 import ranking_protocol, read_studies, _windows
 from workload import digest
 
 
@@ -248,7 +248,11 @@ def replay_windows(root, out, manifest, trace):
             if actual["digests"].get(k) != ref["digests"].get(k):
                 changed.append(name+"/"+k)
     save(out/"studies.json", config)
-    result = windows(out/"studies.json", out/"ranking")
+    # The reference file was hashed before replay. A transfer study can have
+    # disjoint populations with identical normalized traces. Preserve the
+    # original window order and ID digests without exporting the raw IDs.
+    populations = load(root/"reference/windows.json").get("populations")
+    result = _windows(out/"studies.json", out/"ranking", populations)
     for name in RANKING_FILES:
         if digest(out/"ranking"/name) != manifest["files"]["reference/"+name]:
             changed.append("ranking/"+name)

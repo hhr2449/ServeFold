@@ -21,6 +21,8 @@
   if(!(in>>servers>>edges>>tools>>priorities>>copies>>fixed>>setup>>rate)
      ||min({servers,edges,tools,priorities,copies})<0||rate<=0||setup<0)
    throw invalid_argument("invalid live header");
+  if(opt.graph23.enabled&&(servers||tools||copies||priorities||fixed))
+   throw invalid_argument("live23 supports only dependencies and external release bounds");
   vector<i64> avail(servers);
   for(int k=0;k<edges;++k){
    int i,j;i64 lag;

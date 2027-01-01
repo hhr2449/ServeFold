@@ -1,0 +1,8 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"isolated fixed-cost 1P1D, 16 tokens per page",
+  "p":[[128,1,8000000,0,4096,4096]],
+  "d":[[128,1,8000000,0]],
+  "wire":{"page_bytes":1048576,"ns_per_page":1048576},
+  "requests":[{"id":"a","p":16,"d":3}]
+}

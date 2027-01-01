@@ -1,0 +1,21 @@
+{
+  "trace": "tree.txt",
+  "arrivals": "frozen",
+  "pool": {
+    "instances": 2,
+    "pages": 6,
+    "batch": 1,
+    "budget": 128
+  },
+  "route": "least",
+  "advance23": "buffer",
+  "transfer": {
+    "ns_per_page": 500000,
+    "page_bytes": 4096
+  },
+  "override": {
+    "id": 2,
+    "instance": 1
+  },
+  "frozen_from": "base"
+}

@@ -84,6 +84,19 @@ public:
         retire(changes, [](const auto&) {}, [](int) {});
     }
 
+    // Opt in after retire(). Legacy calendars keep their FIFO serials.
+    // No new Finish can occur between assignments at this timestamp.
+    void order_arrivals(FlowTime now) {
+        std::vector<int> ids;
+        while (!events_.empty() && events_.peek().time_ns == now) {
+            if (events_.peek().phase != Phase::Arrival)
+                throw std::logic_error("order arrivals after retire");
+            ids.push_back(events_.pop().id);
+        }
+        std::sort(ids.begin(), ids.end());
+        for (int id : ids) events_.push({now, Phase::Arrival, id, -1});
+    }
+
     // Submit only the next visible arrival. Caller must assign before looping.
     std::optional<FlowArrival> submit(PdEngine& pd, FlowTime now) {
         if (events_.empty() || events_.peek().time_ns > now) return std::nullopt;

@@ -1,0 +1,50 @@
+{
+  "trace": "phase.csv",
+  "format": "csv",
+  "windows": [
+    {
+      "start": 0,
+      "limit": 6
+    }
+  ],
+  "candidates": [
+    {
+      "name": "hot144",
+      "pool": {
+        "instances": 2,
+        "pages": 144,
+        "batch": 12,
+        "budget": 384
+      },
+      "model": "tp1-4090",
+      "route": "kv",
+      "batch_alias": true,
+      "feedback_ns": 110576
+    },
+    {
+      "name": "hot288",
+      "pool": {
+        "instances": 2,
+        "pages": 288,
+        "batch": 12,
+        "budget": 384
+      },
+      "model": "tp1-4090",
+      "route": "kv",
+      "batch_alias": true,
+      "feedback_ns": 110576
+    }
+  ],
+  "slo": {
+    "ttft_ns": 300000000,
+    "e2e_ns": 900000000,
+    "required_percent": 90
+  },
+  "intervention": {
+    "window": 0,
+    "external_id": "cut",
+    "source_row": 2,
+    "candidate": "hot144",
+    "instance": 1
+  }
+}

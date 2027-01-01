@@ -1,0 +1,99 @@
+{
+  "schema": "ServeFold.j2online/1",
+  "clock": {
+    "gaps": {
+      "dispatch": 0,
+      "epoch": 0,
+      "local_start": 0,
+      "next": 0,
+      "restart": 0,
+      "submit": 0
+    },
+    "limits": {
+      "missing": [
+        "source reset",
+        "new header",
+        "control gaps",
+        "concurrent P and D effects"
+      ],
+      "observed_kv": [
+        368,
+        560
+      ],
+      "observed_local": [
+        160,
+        192
+      ]
+    },
+    "local": [
+      {
+        "decode": 71629534,
+        "first": 65078261,
+        "release": 36380,
+        "tokens": 160
+      },
+      {
+        "decode": 70423563,
+        "first": 71737075,
+        "release": 39155,
+        "tokens": 208
+      }
+    ],
+    "origin": "Historical P run and D injection, not a live online validation. Warm P n=5, D arms=30.",
+    "remote": [
+      {
+        "decode": 70766033,
+        "first": 21909355,
+        "header": 0,
+        "kv": 304,
+        "p_tail": 54460,
+        "pack": 87752770,
+        "prefill": 184440502,
+        "publish": 60460923,
+        "register": 23611428,
+        "release": 30435,
+        "reset": 0,
+        "transfer": 15237946,
+        "verify": 27908087
+      },
+      {
+        "decode": 70766033,
+        "first": 21909355,
+        "header": 0,
+        "kv": 496,
+        "p_tail": 54460,
+        "pack": 143171656,
+        "prefill": 184440502,
+        "publish": 98644071,
+        "register": 29463480,
+        "release": 30435,
+        "reset": 0,
+        "transfer": 24861232,
+        "verify": 45533002
+      }
+    ],
+    "schema": "ServeFold.onlineclock23/1",
+    "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+    "unit": "ns"
+  },
+  "window": {
+    "kv": [
+      384,
+      464
+    ],
+    "local": 176,
+    "local_at": 330000000,
+    "p_order": [
+      1,
+      0
+    ],
+    "slots": 1,
+    "ttft_ns": 900000000,
+    "e2e_ns": 975000000
+  },
+  "sensitivity": {
+    "field": "p_first_ns",
+    "min_ns": 169259811,
+    "max_ns": 212270158
+  }
+}

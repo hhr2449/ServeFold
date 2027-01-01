@@ -1,0 +1,6 @@
+{
+  "trace":"tp1.csv",
+  "model":"tp1-4090",
+  "route":"kv",
+  "pool":{"instances":2,"pages":144,"batch":12,"budget":384}
+}

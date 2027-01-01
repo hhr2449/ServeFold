@@ -377,6 +377,8 @@ struct HotEngine : State {
    if(cost(k)>=diff){
     int l=1,u=k;
     while(l<u){int mid=(l+u)/2;if(cost(mid)>=diff)u=mid;else l=mid+1;}
+    // A bulk allocation must not conceal evictions in retired steps.
+    if(cfg.ordered23&&l>1&&cost(l)>diff)--l;
     bound(l,m.stop_arrival);
    }
   }

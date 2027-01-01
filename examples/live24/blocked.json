@@ -1,0 +1,15 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic failed ancestor, blocked child and grandchild",
+  "p":[[2,1,2,0,8,8],[2,1,4,0,8,8]],
+  "d":[[2,1,2,0]],
+  "wire":{"page_bytes":4,"ns_per_page":1},
+  "compare":true,
+  "override":{"id":"root","attempt":0,"p":1},
+  "slo":{"ttft_ns":6,"e2e_ns":6},
+  "requests":[
+    {"id":"root","p":1,"d":1,"model_timeout_ns":2},
+    {"id":"child","p":1,"d":1,"parents":[{"id":"root"}]},
+    {"id":"grandchild","p":1,"d":1,"parents":[{"id":"child"}]}
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema":"ServeFold.batch24/1",
+  "base":{
+    "schema":"ServeFold.live24/1",
+    "source":"synthetic two hops, cancellation during a tool and a dependent child",
+    "p":[[12,3,1,0,64,32]],
+    "d":[[16,3,1,0]],
+    "wire":{"page_bytes":4,"ns_per_page":4,"hops":2,"clock":"fractional"},
+    "first_token":"D",
+    "d_order":"reserve",
+    "inflight_kv":"repeat",
+    "host_pages":0,
+    "observability":"requests",
+    "audit":false,
+    "slo":{"ttft_ns":26,"e2e_ns":28},
+    "requests":[
+      {"id":"parent","p":16,"d":1,"cancel_ns":27,"tools":[{"server":0,"duration_ns":2}]},
+      {"id":"sibling1","p":16,"d":1},
+      {"id":"sibling2","p":16,"d":1},
+      {"id":"child","p":16,"d":1,"parents":[{"id":"parent"}]}
+    ]
+  },
+  "candidates":[
+    {"name":"one"},
+    {"name":"two","set":{
+      "p":[[12,3,1,0,64,32],[12,3,1,0,64,32]],
+      "wire":{"page_bytes":4,"ns_per_page":4,"hops":2,"clock":"fractional",
+              "paths":{"groups":[[0],[1]],"prices":[4,4]}}
+    }}
+  ]
+}

@@ -26,7 +26,8 @@ def cell(text):
 
 def parse(argv):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kind',choices=('weka','qwen','polaris','ouro'))
+    parser.add_argument('kind',choices=('weka','qwen','polaris','ouro','packed'),
+                        help='packed reads one training step of grouped JSONL lengths')
     parser.add_argument('source',type=Path)
     parser.add_argument('output',type=Path)
     parser.add_argument('--expected',action='append',help='SHA256 of each file in input order')
@@ -41,8 +42,17 @@ def parse(argv):
     parser.add_argument('--percent',type=int,default=95)
     parser.add_argument('--package',type=Path,default=HERE.parents[1],help='directory containing bin/servefold-cluster')
     parser.add_argument('--external',type=Path,help='run the BLIS scheduler client instead of ServeFold')
+    parser.add_argument('--graph23',action='store_true',help='advance a built-in dependency graph between observations and elide private suffixes')
+    parser.add_argument('--labels23',action='store_true',help='number POLARIS shared pages via sorted neighbors')
+    parser.add_argument('--paths23',action='store_true',help='merge consecutive WEKA page labels at path boundaries')
     a=parser.parse_args(argv)
-    rl=a.kind in ('ouro','polaris')
+    if a.paths23 and (a.kind!='weka' or a.private or a.external):
+        parser.error('--paths23 requires WEKA with shared labels and the built-in engine')
+    if a.labels23 and (a.kind!='polaris' or a.private):
+        parser.error('--labels23 requires POLARIS with shared page labels')
+    if a.graph23 and a.external:
+        parser.error('--graph23 is only available for the built-in engine')
+    rl=a.kind in ('ouro','polaris','packed')
     if rl!=(a.lanes is not None) or (rl and (a.lanes<1 or a.speed!=1)):
         parser.error('positive --lanes only for rollouts, --speed only for timed traces')
     if (a.kind=='ouro')!=(a.step is not None):
@@ -61,7 +71,7 @@ def simulate(a,out,pkg):
         return digest(a.external)
     exe=pkg/'bin/servefold-cluster'
     for i,(m,route,p,b,q) in enumerate(a.cell):
-        cmd=[str(exe),'trace.kvt','1','0','position',str(ROUTES[route]),'kv-live-step','0','0',
+        cmd=[str(exe),'trace.kvt','1','0','position',str(ROUTES[route]),'kv-live-fast23' if a.graph23 else 'kv-live-step','0','0',
              'interaction.txt',f'c{i}/requests.csv','--online20','builtin',f'c{i}/decisions.csv','-']
         payload=' '.join(map(str,[1,m,*([b,q,p,0]*m)]))+'\n'
         with (out/f'c{i}/engine.json').open('w') as stream:
@@ -178,6 +188,9 @@ def cli(argv=None):
     receipt=dict(engine='blis-client' if a.external else 'servefold',binary=program,reader=digest(HERE/'inputs.py'),
                  cli=digest(Path(__file__)),answer=digest(path),prepare=ready-t,client=done-ready,
                  score=time.monotonic_ns()-done)
+    if a.graph23:receipt['method']='kv-live-fast23'
+    if a.paths23:receipt['paths23']=True
+    if a.labels23:receipt['labels23']=True
     (out/'timing.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print(json.dumps(dict(requests=len(jobs),selected=chosen,reference=best,answer=receipt['answer'])))
 

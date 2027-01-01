@@ -1,4 +1,7 @@
 #include "pd_engine.hpp"
+#if SF_CLAIMS24
+#include "../fast/claims24.hpp"
+#endif
 #include "../cost/verification.hpp"
 #include <map>
 #include <set>
@@ -10,6 +13,7 @@
 #define main sf21_unused_pd17_main
 #include "../../pd17.cpp"
 #undef main
+#include "prefill_kv.hpp"
 
 namespace sf21 {
 using pd17::Host20;
@@ -58,7 +62,30 @@ struct PdState {
     struct Identity {
         int origin, tenant=0, model=0;
         bool capacity=false;
+        int decoder=-1;
+        int reservation=-1;
     };
+    PdReadyOrder order=PdReadyOrder::Ready;
+    int reservations=0;
+    bool pinned_routes=false, live_terminals=false, decode_first=false;
+    PdReception reception=PdReception::Pages;
+    vector<deque<Host20::Command>> inbox;
+    struct PollFrame {
+        bool idle=false, received=false;
+        int arrivals=0;
+    };
+    vector<PollFrame> polls;
+    // First newly published edge of each path on an idle poll receiver.
+    // Receipt-triggered retries and new P completions have different views.
+    set<pair<int,int>> new_edges;
+    bool step_receiver() const { return reception==PdReception::Step || reception==PdReception::Poll; }
+    bool source_step=false,repeat_inflight=false;
+    struct PendingRelease {
+        int p,pages;
+        optional<PdCancelled> cancellation;
+    };
+    map<int,PendingRelease> source_acks;
+    vector<PrefillKV> p_cache;
     vector<Identity> identities;
     struct Sequence {
         PdStepKV kv;
@@ -115,6 +142,7 @@ struct PdEngine::Impl : PdState {
     optional<PdGeneration> generation;
     vector<Job*> candidates;
     PdClock clock;
+    PdPrefillObserver observe_p;
     PdProgress progress;
     optional<Worker> pricing;
     vector<Grant> grants;
@@ -125,7 +153,8 @@ struct PdEngine::Impl : PdState {
         sys.configure(config, "step", "");
         if (!sys.reuse || !sys.link.atomic || sys.fair.channels != 1)
             throw invalid_argument("PD host requires reuse, command release and one channel");
-        if (spec.pages < 1 || spec.pages > 1000000000 || spec.page_bytes < 1)
+        // A zero-page host discards evicted leaves instead of spilling.
+        if (spec.pages < 0 || spec.pages > 1000000000 || spec.page_bytes < 1)
             throw invalid_argument("invalid PD host capacity or page size");
         // The single-host CLI hooks are disabled. Each retiring job is
         // forwarded to exactly one Host20 in collect().
@@ -192,6 +221,7 @@ struct PdEngine::Impl : PdState {
         for (size_t k=0; k<s.slots.size(); ++k) relocated.emplace(&s.slots[k], &sys.slots[k]);
         auto rebind = [&](Job*& j) { j = relocated.at(j); };
         for (auto& j : sys.vacant) rebind(j);
+        for (auto& cache:p_cache) cache.rebind();
         for (auto& p : sys.src) for (auto& j : p.active) rebind(j);
         for (auto& d : sys.dst) {
             for (auto& j : d.blocked) rebind(j);
@@ -286,7 +316,8 @@ struct PdEngine::Impl : PdState {
         for (int i = 0; i < int(d_windows.size()); ++i)
             if (closing(d_windows[i])) masked.emplace_back(i, exchange(sys.dst[i].cap, 0));
         for (auto& p : sys.src) if (p.end == sys.now) {
-            if (generation || paired || redirect || !decoder_pools.empty()) retire_dynamic_prefill(p);
+            if (generation || paired || redirect || pinned_routes || live_terminals || !decoder_pools.empty())
+                retire_dynamic_prefill(p);
             else sys.retire(p);
             if (policy.mode == PdCacheMode::Prefetch)
                 candidates.insert(candidates.end(), p.active.begin(), p.active.end());
@@ -296,6 +327,7 @@ struct PdEngine::Impl : PdState {
 
     bool permitted(const Job& j, int d) const {
         if (paired && d != j.p) return false;
+        if (pinned_routes && identities[j.id].decoder>=0 && identities[j.id].decoder!=d) return false;
         if (decoder_pools.empty()) return true;
         const auto& s = identities[j.id];
         const auto it = decoder_pools.find({s.tenant,s.model});
@@ -320,11 +352,13 @@ struct PdEngine::Impl : PdState {
     }
 
     int target_for(const Job& j, bool early) const {
+        if (early && live_terminals && !decode_first && j.a.d==1) return -1;
         int best = -1;
         const int need = generation || (early && decoder_pools.empty() && !redirect && !paired)
                          ? j.prompt() : j.full();
         for (int i=0; i<int(sys.dst.size()); ++i) {
             const auto& d = sys.dst[i];
+            if (early && sys.route==pd17::Fixed && i!=sys.mapping.at(j.id).second) continue;
             if (!permitted(j,i)) continue;
             if (d.cap < need && (early || !after_unlock(i,need))) continue;
             if (early && (!d.blocked.empty() || local_only(i))) continue;
@@ -336,10 +370,12 @@ struct PdEngine::Impl : PdState {
 
     void enqueue_d(Job& j, int index) {
         j.d = index;
+        if (live_terminals) changes.selected.push_back({j.id,j.p,index});
         auto& d = sys.dst[index];
         ++d.assigned;
         ++d.outstanding;
-        if (d.blocked.empty()) d.retry = true;
+        if (!polls.empty() && polls[index].idle) ++polls[index].arrivals;
+        if (d.blocked.empty() || reception==PdReception::Poll) d.retry = true;
         d.blocked.push_back(&j);
         d.peak_wait = max(d.peak_wait, i64(d.blocked.size()));
     }
@@ -510,6 +546,21 @@ struct PdEngine::Impl : PdState {
     }
 
     void published(const Job& j) {
+        // receive() just appended this job. Order only confirmed jobs,
+        // never stall for an in-flight predecessor or preempt active jobs.
+        if (order!=PdReadyOrder::Ready) {
+            auto& ready=sys.dst[j.d].ready;
+            auto before=[&](const Job* x,const Job* y) {
+                if (order==PdReadyOrder::Reserve)
+                    return identities[x->id].reservation<identities[y->id].reservation;
+                return tie(x->a.ts,x->id)<tie(y->a.ts,y->id);
+            };
+            if (ready.size()>1 && before(&j,ready[ready.size()-2])) {
+                auto* last=ready.back();
+                ready.pop_back();
+                ready.insert(lower_bound(ready.begin(),ready.end(),last,before),last);
+            }
+        }
         changes.published.push_back(j.id);
         if (policy.mode != PdCacheMode::Local)
             for (auto [key, end] : sys.path(j.id))
@@ -733,6 +784,7 @@ struct PdEngine::Impl : PdState {
     void launch(int index) {
         if (!clock) return sys.launch(index);
         auto& p = sys.src[index];
+        if (!p_cache.empty()) p_cache[index].admit(sys,index,changes,observe_p);
         grants.clear();
         for (auto* j : p.active) grants.push_back({j->id, 0, j->pos, 0});
         const size_t old = grants.size();
@@ -741,11 +793,15 @@ struct PdEngine::Impl : PdState {
         sys.launch(index);
         sys.now = at;
         p.busy = busy;
+        if (!p_cache.empty()) Host20::require(p.active.size()==old,"uncached P admission");
         if (p.end < 0) return;
         size_t count = 0;
         for (size_t i = 0; i < p.active.size(); ++i) {
             auto& j = *p.active[i];
-            if (i >= old) j.admit = at;
+            if (i >= old) {
+                j.admit = at;
+                if (live_terminals) changes.admitted.push_back({j.id,index,j.prompt()});
+            }
             const int past = i < old ? grants[i].past : 0;
             if (j.pos == past) continue; // budget exhausted before this member
             if (count == grants.size()) grants.emplace_back();
@@ -763,6 +819,16 @@ struct PdEngine::Impl : PdState {
         if (!clock) return sys.dispatch(d);
         const size_t old = d.active.size();
         const i64 at = sys.now;
+        if (decode_first) {
+            // Native step-mode dispatch ordinarily schedules d-1 remaining
+            // outputs. Admit this cohort with d instead. The KV extent and
+            // the user's requested output count stay unchanged.
+            while (!d.ready.empty() && int(d.active.size())<d.width) {
+                auto* j=d.ready.front();
+                d.ready.pop_front();
+                d.active.push_back({j,d.round+j->a.d,int(d.joined++)});
+            }
+        }
         sys.now = 0;
         sys.dispatch(d);
         sys.now = at;
@@ -774,7 +840,7 @@ struct PdEngine::Impl : PdState {
             auto& j = *m.j;
             if (i >= old) j.decode = at;
             const int outputs = j.a.d - int(m.due - d.round);
-            grants.push_back({j.id, 1, j.a.p + outputs - 1, outputs});
+            grants.push_back({j.id, 1, j.a.p + max(0,outputs - 1), outputs});
         }
         d.first_cost = duration(PdStage::Decode, index, d);
         d.end = time_after(at, d.first_cost); // step, busy charged at retirement
@@ -788,8 +854,11 @@ struct PdEngine::Impl : PdState {
             --decoder.outstanding;
             if (!decoder.blocked.empty()) decoder.retry = true;
         }
-        changes.cancelled.push_back({id, p, d, outputs, stops.at(id).requested,
-                                     sys.now, slot ? slot->first : -1});
+        PdCancelled record{id,p,d,outputs,stops.at(id).requested,sys.now,
+                           slot && (!decode_first || outputs) ? slot->first : -1};
+        auto held=source_acks.find(id);
+        if (held!=source_acks.end()) held->second.cancellation=record;
+        else changes.cancelled.push_back(record);
         attempted.erase(id);
         stops.erase(id);
         ++cancelled;
@@ -805,6 +874,29 @@ struct PdEngine::Impl : PdState {
             if (hosts[d]->owners.count(id) || any_of(wait.begin(),wait.end(),match)) return true;
         }
         return false;
+    }
+
+    void unlock(int id,int p,bool queued=false) {
+        if (!p_cache.empty()) p_cache[p].unlock(sys,id,p,changes,queued);
+        changes.unlocked.push_back({id,p});
+    }
+
+    // An acknowledgement arriving inside a non-preemptive P round waits for
+    // that worker. The D-side job slot may already have been recycled.
+    void flush_sources() {
+        for (auto it=source_acks.begin();it!=source_acks.end();) {
+            auto& release=it->second;
+            auto& p=sys.src[release.p];
+            if (p.end!=sys.now) { ++it; continue; }
+            p.used-=release.pages;
+            --p.outstanding;
+            unlock(it->first,release.p);
+            if (release.cancellation) {
+                release.cancellation->released_ns=sys.now;
+                changes.cancelled.push_back(*release.cancellation);
+            }
+            it=source_acks.erase(it);
+        }
     }
 
     void stop_request(int id) {
@@ -823,8 +915,8 @@ struct PdEngine::Impl : PdState {
             auto& src = sys.src[p];
             if (j) src.used -= j->prompt();
             --src.outstanding;
-            changes.unlocked.push_back({id, p});
-            abandon(id, p, j ? j->d : -1, j, j && j->first >= 0 ? 1 : 0);
+            unlock(id,p,!j);
+            abandon(id, p, j ? j->d : -1, j, !decode_first && j && j->first >= 0 ? 1 : 0);
         };
         auto matches = [id](const Job* j) { return j->id == id; };
         for (int i = 0; i < int(sys.src.size()); ++i) {
@@ -838,6 +930,10 @@ struct PdEngine::Impl : PdState {
             if (it != p.active.end()) {
                 if (p.end > sys.now) return defer(p.end);
                 auto* j = *it;
+                // A new stop at this exact boundary must not delete a completed
+                // P-only request. retire_prefills and collect will retire its stop.
+                if (live_terminals && !decode_first && stop.requested==sys.now && p.end==sys.now &&
+                    j->a.d==1 && j->pos==j->a.p) return;
                 p.active.erase(it);
                 return release_p(i, j);
             }
@@ -859,7 +955,7 @@ struct PdEngine::Impl : PdState {
                 return;
             }
             auto* j = owned->second.job;
-            int outputs = generation ? sequences[id].kv.outputs() : 1;
+            int outputs = generation ? sequences[id].kv.outputs() : int(!decode_first);
             auto ready = find(d.ready.begin(), d.ready.end(), j);
             if (ready != d.ready.end()) d.ready.erase(ready);
             else {
@@ -883,6 +979,14 @@ struct PdEngine::Impl : PdState {
         throw logic_error("missing PD cancellation owner");
     }
 
+    void retire_pd(const Job& j,int pages) {
+        auto& p=sys.src[j.p];
+        p.used-=pages;
+        --p.outstanding;
+        ++sys.link.visits;
+        ++sys.link.updates;
+    }
+
     // Normal Host20::advance publishes at remaining==0. A cancelled inbound
     // command instead returns its source and rolls back the hidden suffix.
     void retire_cancelled(const Host20::Command& cmd, int index) {
@@ -890,13 +994,8 @@ struct PdEngine::Impl : PdState {
         auto& d = sys.dst[index];
         auto& r = h.owners.at(cmd.id);
         auto& j = *r.job;
-        if (cmd.kind == Host20::PD) {
-            auto& p = sys.src[j.p];
-            p.used -= cmd.pages;
-            --p.outstanding;
-            ++sys.link.visits;
-            ++sys.link.updates;
-        } else {
+        if (cmd.kind == Host20::PD) retire_pd(j,cmd.pages);
+        else {
             for (int key : r.keys) {
                 auto& slot = h.host.at(key);
                 Host20::require(slot.state == Host20::Reading, "cancelled host read");
@@ -911,14 +1010,14 @@ struct PdEngine::Impl : PdState {
         vector<Run> hits;
         for (auto run : sys.path(j.id)) {
             if (run.end <= j.hit) hits.push_back(run);
-            else {
+            else if (!repeat_inflight) {
                 Host20::require(h.pending.at(run.key) == j.id, "cancelled suffix owner");
                 h.pending.erase(run.key);
             }
         }
         d.kv.release(hits, sys.in.widths, j.full());
         h.owners.erase(j.id);
-        abandon(j.id, j.p, index, &j, 1);
+        abandon(j.id, j.p, index, &j, int(!decode_first));
     }
 
     // System::finish returns its slot to vacant. Copy the record before
@@ -935,7 +1034,7 @@ struct PdEngine::Impl : PdState {
             changes.finished.push_back({j.id, j.p, j.d, j.a.d, j.a.ts, j.admit, j.first,
                                         j.reserve, j.start, j.ready, j.decode, sys.now,
                                         !templates.empty() && identities[j.id].capacity});
-            if (j.d < 0) changes.unlocked.push_back({j.id, j.p});
+            if (j.d < 0) unlock(j.id,j.p);
             else {
                 Endpoint local{sys, &sys.dst[j.d]};
                 hosts[j.d]->finish(local, j);
@@ -1003,7 +1102,94 @@ struct PdEngine::Impl : PdState {
         return done;
     }
 
+    // In repeat mode the hidden suffix belongs to a physical dispatch,
+    // never to a global key. At acknowledgement keep existing published
+    // nodes and attach only missing children. Prefixes::commit joins the
+    // visible references and returns redundant pages, including idle hits.
+    void publish_replica(const Host20::Command& cmd,int index) {
+        auto& h=*hosts[index];
+        auto& d=sys.dst[index];
+        auto& owner=h.owners.at(cmd.id);
+        auto& j=*owner.job;
+        Host20::require(cmd.kind==Host20::PD && owner.remaining==1 && cmd.pages==j.prompt()-j.hit,
+                        "invalid replica receipt");
+        retire_pd(j,cmd.pages);
+        owner.remaining=0;
+        int parent=-1;
+        bool fence=!polls.empty() && polls[index].idle;
+        for (auto [key,end]:sys.path(j.id)) {
+            if (end>j.hit) {
+                auto [it,added]=h.tree.try_emplace(key,Host20::Node{parent,0});
+                Host20::require(it->second.parent==parent,"different replica parent");
+                if (added && parent!=-1) ++h.tree.at(parent).children;
+                if (added && fence) {
+                    new_edges.emplace(index,key);
+                    fence=false;
+                }
+            }
+            parent=key;
+        }
+        const auto before=d.kv.duplicate;
+        sys.commit(j);
+        if (d.kv.duplicate!=before)
+            changes.reconciled.push_back({j.id,index,int(d.kv.duplicate-before)});
+        if (!d.blocked.empty()) d.retry=true;
+        published(j);
+    }
+
+    // Physical service has already ended. Deferred inbound commands keep
+    // ownership of their source and hidden D reservation until this point.
+    void acknowledge(Host20::Command cmd,int index,int lane) {
+        auto& h=*hosts[index];
+        auto& d=sys.dst[index];
+        Endpoint local{sys,&d};
+        if (cmd.kind!=Host20::Write) {
+            if (cmd.kind==Host20::PD) {
+                const int p=h.owners.at(cmd.id).job->p;
+                auto& src=sys.src[p];
+                if (source_step && src.end>sys.now) {
+                    // Transfer the source claim to the pending ack before
+                    // Host20 or retire_cancelled drops the command's claim.
+                    source_acks.emplace(cmd.id,PendingRelease{p,cmd.pages,{}});
+                    src.used+=cmd.pages;
+                    ++src.outstanding;
+                    changes.held_sources.push_back({cmd.serial,cmd.id,p,cmd.pages});
+                } else unlock(cmd.id,p);
+            }
+            const auto stop=stops.find(cmd.id);
+            const bool cancelled=stop!=stops.end() && stop->second.due<0;
+            if (step_receiver())
+                changes.acknowledged.push_back({cmd.serial,cmd.end,cmd.id,index,cancelled});
+            if (cancelled) {
+                if (!network) wires[lane].queue.pop_front();
+                return retire_cancelled(cmd,index);
+            }
+            if (flow && h.owners.at(cmd.id).remaining==1) h.owners.at(cmd.id).job->ready=sys.now;
+            if (repeat_inflight) return publish_replica(cmd,index);
+        }
+        const auto before=d.ready.size();
+        if (network) {
+            // Apply just this receipt; Host20's staging lane has no wire clock.
+            cmd.end=sys.now;
+            h.lanes[0].push_back(cmd);
+            h.advance(local);
+        } else {
+            h.lanes[lane].swap(wires[lane].queue);
+            h.advance(local);
+            h.lanes[lane].swap(wires[lane].queue);
+        }
+        if (d.ready.size()>before) published(*d.ready.back());
+    }
+
     void advance() {
+        for (int i=0;i<int(inbox.size());++i) {
+            auto& pending=inbox[i];
+            if (sys.dst[i].end>sys.now) continue;
+            while (!pending.empty()) {
+                acknowledge(pending.front(),i,0);
+                pending.pop_front();
+            }
+        }
         // A tie can belong to different D partitions. Expose only the
         // winning FIFO to Host20::advance, which also starts its successor.
         for (;;) {
@@ -1029,34 +1215,11 @@ struct PdEngine::Impl : PdState {
                 wire.destination.pop_front();
                 continue;
             }
-            auto& h = *hosts[index];
-            auto& d = sys.dst[index];
-            Endpoint local{sys, &d};
-            if (cmd.kind == Host20::PD)
-                changes.unlocked.push_back({cmd.id, h.owners.at(cmd.id).job->p});
-            auto stop = stops.find(cmd.id);
-            if (cmd.kind != Host20::Write && stop != stops.end() && stop->second.due < 0) {
-                retire_cancelled(cmd, index);
-                wire.queue.pop_front();
-                wire.destination.pop_front();
-                continue;
-            }
-            if (flow && cmd.kind != Host20::Write && h.owners.at(cmd.id).remaining == 1)
-                h.owners.at(cmd.id).job->ready = sys.now;
-            const auto before = d.ready.size();
-            if (network) {
-                // Final-hop FIFO order need not coincide with the next
-                // command's first-hop start. Retire just this command.
-                h.lanes[0].push_back(cmd);
-                h.advance(local);
-                wire.queue.pop_front();
-            } else {
-                h.lanes[lane].swap(wire.queue);
-                h.advance(local);
-                h.lanes[lane].swap(wire.queue);
-            }
+            if (step_receiver() && cmd.kind!=Host20::Write && sys.dst[index].end>sys.now)
+                inbox[index].push_back(cmd);
+            else acknowledge(cmd,index,lane);
+            if (network) wire.queue.pop_front();
             wire.destination.pop_front();
-            if (d.ready.size() > before) published(*d.ready.back());
         }
     }
 
@@ -1089,10 +1252,27 @@ struct PdEngine::Impl : PdState {
                                   i64(c.pages) * page_bytes, sys.now, c.start, c.end});
     }
 
+    // An idle poll tied with a P completion may already return credit,
+    // but that P's reservation only matched the preceding directory.
+    // Do not hide an older prefix when an incoming replica rejoins it.
+    pd17::Prefixes::Match reservation_match(const Job& j) const {
+        const auto& kv=sys.dst[j.d].kv;
+        const auto& path=sys.path(j.id);
+        if (new_edges.empty() || j.first!=sys.now) return kv.lookup(path);
+        pd17::Prefixes::Match m;
+        for (auto [key,end]:path) {
+            auto it=kv.active.find(key);
+            if (it==kv.active.end() || new_edges.contains({j.d,key})) break;
+            if (it->second.refs) m.shared+=end-m.pages;
+            m.pages=end;
+        }
+        return m;
+    }
+
     PdWaitReason wait_reason(const Job& j, const Host20& h, i64 deferred) const {
         const auto& d = sys.dst[j.d];
         const auto& path = sys.path(j.id);
-        const auto m = d.kv.lookup(path);
+        const auto m = reservation_match(j);
         if (h.deferred != deferred) {
             for (auto [key, end] : path) if (end > m.pages) {
                 auto pending = h.pending.find(key);
@@ -1140,7 +1320,7 @@ struct PdEngine::Impl : PdState {
             for (auto* j : p.active) if (j->pos==j->a.p) {
                 if (j->a.d!=1 && generation && generation->stop_first && generation->stop_first(j->id))
                     j->a.d=1;
-                if (j->a.d==1) p.used-=j->prompt();
+                if (!decode_first && j->a.d==1) p.used-=j->prompt();
             }
             resize_pools();
         }
@@ -1148,7 +1328,8 @@ struct PdEngine::Impl : PdState {
         for (auto* j : p.active) {
             if (j->pos < j->a.p) { p.active[keep++] = j; continue; }
             j->first = sys.now;
-            const bool done = j->a.d == 1 ||
+            if (!p_cache.empty()) p_cache[j->p].publish(sys,*j,changes,observe_p);
+            const bool done = (!decode_first && j->a.d == 1) ||
                 (!lending && generation && generation->stop_first && generation->stop_first(j->id));
             // Job::full tracks the physical extent. The template retains the limit.
             if (generation) j->a.d = 1;
@@ -1281,14 +1462,81 @@ struct PdEngine::Impl : PdState {
         d.end = time_after(sys.now, d.first_cost);
     }
 
+    // Local D memory only. Host20 still issues real PD
+    // commands and owns every job through its final token. Unlike its
+    // single-writer policy, the uncommitted suffix has no key registration.
+    bool admit_replica(Endpoint& local,Host20& h,Job& j) {
+        auto& d=*local.dst;
+        const auto& path=sys.path(j.id);
+        const auto m=reservation_match(j);
+        auto& kv=d.kv;
+        if (j.full()-m.shared>d.cap-kv.pinned) return false;
+        // Repeat has no host, migration or external victim policy. Pin the
+        // hit path once, then evict before exposing the reservation. An idle
+        // ancestor follows all its children in LRU: every child pins the
+        // entire prefix, and release visits descendants first. Removing
+        // protected hits leaves exactly the old eligible victim at the head.
+        // Defer Prefixes' own trimming so we can update the tree atomically.
+        kv.reserve(path,sys.in.widths,m,j.full(),INT_MAX);
+        while (kv.pinned+kv.kept>d.cap) {
+            const int key=kv.idle.front(),pages=sys.in.widths[key];
+            const auto& node=h.tree.at(key);
+            Host20::require(!node.children && !kv.active.at(key).refs,"expected an idle leaf");
+            if (node.parent>=0) --h.tree.at(node.parent).children;
+            h.tree.erase(key);
+            kv.idle.pop_front();
+            kv.active.erase(key);
+            kv.kept-=pages;
+            kv.evicted+=pages;
+            h.discard+=pages;
+        }
+        Host20::require(h.owners.emplace(j.id,Host20::Reservation{&j,{}}).second,"duplicate replica owner");
+        d.blocked.pop_front();
+        h.peak_d=max(h.peak_d,d.kv.pinned+d.kv.kept);
+        j.reserve=sys.now;
+        j.hit=m.pages;
+        sys.hits+=m.pages;
+        sys.delayed+=sys.now>j.first;
+        auto& p=sys.src[j.p];
+        p.used-=m.pages;
+        const int pd=j.prompt()-m.pages;
+        if (pd) h.submit(local,j,Host20::PD,pd,-1,-1);
+        else {
+            --p.outstanding;
+            j.start=j.ready=sys.now;
+            sys.commit(j);
+        }
+        return true;
+    }
+
     void reserve(int index) {
         auto& d = sys.dst[index];
         auto& h = *hosts[index];
         Endpoint local{sys, &d};
         d.retry = false;
+        i64 opportunities=d.width-int(d.active.size());
+        // An idle D polls once per newly arriving P request, including
+        // multiple retirements from one P batch. While busy those wakes
+        // are coalesced. No unused credit carries across a timestamp.
+        if (!polls.empty() && polls[index].arrivals>1)
+            opportunities*=polls[index].arrivals;
         while (!d.blocked.empty()) {
             Job& j = *d.blocked.front();
             ++d.probes;
+            // Host20 retains exactly one owner from D reservation through
+            // the final token or physical cancellation, including hidden DMA.
+            if (step_receiver() && d.end>sys.now) {
+                changes.waits.push_back({j.id,index,PdWaitReason::Step});
+                break;
+            }
+            // Poll limits this wake's new work. Older in-flight copies
+            // still own physical pages but do not spend this wake's budget.
+            const auto receiving=h.owners.size()-(reception==PdReception::Step?d.ready.size():0);
+            if (reception==PdReception::Poll ? !opportunities :
+                reception!=PdReception::Pages && receiving>=size_t(d.width)) {
+                changes.waits.push_back({j.id,index,PdWaitReason::Slot});
+                break;
+            }
             if (policy.mode != PdCacheMode::Local && migrate(j.id, index, false)) {
                 changes.waits.push_back({j.id, index, PdWaitReason::Migration});
                 break;
@@ -1299,7 +1547,7 @@ struct PdEngine::Impl : PdState {
             }
             const int pinned = d.kv.pinned;
             const i64 deferred = h.deferred;
-            const bool admitted = issue(j, [&]{ return h.admit(local, j); });
+            const bool admitted = issue(j, [&]{ return repeat_inflight?admit_replica(local,h,j):h.admit(local,j); });
             if (!admitted) {
                 const auto reason = wait_reason(j,h,deferred);
                 changes.waits.push_back({j.id,index,reason});
@@ -1310,6 +1558,8 @@ struct PdEngine::Impl : PdState {
                 }
                 break;
             }
+            if (reception==PdReception::Poll) --opportunities;
+            if (order==PdReadyOrder::Reserve) identities[j.id].reservation=reservations++;
             const auto& owner = h.owners.at(j.id);
             const int restored = owner.restored;
             // Host20 aggregates every restored key into its last command.
@@ -1325,7 +1575,8 @@ struct PdEngine::Impl : PdState {
             const int pd = j.prompt() - j.hit - restored;
             changes.reserved.push_back({j.id, j.p, j.d, j.prompt(), j.full(), j.hit,
                                         j.full() - (d.kv.pinned - pinned), restored, pd});
-            if (!pd) changes.unlocked.push_back({j.id, j.p});
+            if (!p_cache.empty()) p_cache[j.p].reserve(sys,j,owner.keys,pd,changes);
+            if (!pd) unlock(j.id,j.p);
             if (!owner.remaining) published(j);
         }
     }
@@ -1458,7 +1709,7 @@ void PdEngine::colocate() {
 
 void PdEngine::borrow(int worker,int p_floor,int limit) {
     auto& a = *state_;
-    if (!a.paired || a.sys.loops || a.templates.empty())
+    if (!a.paired || a.sys.loops || a.templates.empty() || !a.p_cache.empty())
         throw logic_error("borrow requires dynamic colocated workers before begin");
     const int p=a.sys.src.at(worker).cap, d=a.sys.dst.at(worker).cap;
     if (p_floor<0 || p_floor>=p || limit<=0 || limit>p-p_floor)
@@ -1504,6 +1755,58 @@ int PdEngine::submit(int template_id) {
         a.sequences.push_back({PdStepKV(id,r.p,r.d),0,vector<uint64_t>(r.p % P)});
     }
     return id;
+}
+
+void PdEngine::observe_prefill(PdPrefillObserver fn) {
+    auto& a=*state_;
+    if (a.sys.loops || a.observe_p || !fn || (a.live_terminals && a.p_cache.empty()))
+        throw logic_error("observe P cache once before the first frame");
+    a.observe_p=std::move(fn);
+}
+
+void PdEngine::live_terminals(PdLiveOptions options) {
+    const auto [decode_first,prefill_cache,coalesce,reception,source_step,repeat,order,fractional]=options;
+    auto& a=*state_;
+    if (a.sys.loops || a.templates.empty() || a.generation || (decode_first && !a.clock))
+        throw logic_error("live terminals require dynamic fixed outputs before the first frame");
+    if ((a.observe_p || coalesce) && !prefill_cache)
+        throw invalid_argument("resident routing and batch sharing require prefill_cache");
+    a.live_terminals=true;
+    a.decode_first=decode_first;
+    a.reception=reception;
+    a.source_step=source_step;
+    if (repeat && (!a.flow || !a.network || a.paired || a.policy.mode!=PdCacheMode::Local ||
+                   any_of(a.hosts.begin(),a.hosts.end(),[](const auto& h){return h->cap!=0;})))
+        throw invalid_argument("repeat requires split, local D cache, explicit flow and zero host pages");
+    a.repeat_inflight=repeat;
+    a.order=order;
+    if (fractional) {
+        if (!a.flow) throw invalid_argument("fractional clock requires explicit flow links");
+        a.flow->preserve_fractions();
+    }
+    if (source_step && !a.flow) throw invalid_argument("P step release requires explicit flow links");
+    if (a.step_receiver()) {
+        if (!a.flow) throw invalid_argument("D step reception requires explicit flow links");
+        a.inbox.resize(decoders());
+        if (reception==PdReception::Poll) a.polls.resize(decoders());
+    }
+    if (prefill_cache) {
+        if (!a.clock || !a.pools.empty()) throw invalid_argument("P reuse requires a step clock and fixed partitions");
+        a.p_cache.resize(prefillers());
+        for (auto& cache:a.p_cache) cache.coalesce=coalesce;
+    }
+}
+
+void PdEngine::pin_decoder(int physical,int decoder) {
+    auto& a=*state_;
+    if (!a.open || a.templates.empty() || physical!=a.cursor || !a.arriving())
+        throw logic_error("pin decoder on the pending dynamic attempt only");
+    const auto& r=a.sys.get(physical);
+    if ((!a.decode_first && r.d==1) || decoder<0 || decoder>=decoders() ||
+        a.sys.dst[decoder].cap<pages(r.p+r.d-1))
+        throw invalid_argument("invalid live decoder placement");
+    a.identities[physical].decoder=decoder;
+    a.pinned_routes=true;
 }
 
 int PdEngine::submit_content(int template_id, span<const uint64_t> tokens, int model, int tenant) {
@@ -1579,6 +1882,8 @@ void PdEngine::require_context(int limit_tokens) const {
 }
 
 void PdEngine::cache_policy(PdCachePolicy policy) {
+    if (state_->repeat_inflight && policy.mode!=PdCacheMode::Local)
+        throw invalid_argument("repeat requires local D cache");
     if (state_->sys.loops || state_->policy.mode != PdCacheMode::Local)
         throw logic_error("configure PD cache once before first begin");
     if (policy.budget_pages < 0 || policy.report_delay_ns < 0 || policy.ttl_ns < 0)
@@ -1718,7 +2023,10 @@ void PdEngine::fix_routes(vector<pair<int, int>> mapping) {
 }
 
 int PdEngine::outstanding(int p) const { return state_->sys.src.at(p).outstanding; }
-int PdEngine::used_p(int p) const { return state_->sys.src.at(p).used; }
+int PdEngine::leased_p(int p) const { return state_->sys.src.at(p).used; }
+int PdEngine::used_p(int p) const {
+    return state_->p_cache.empty()?leased_p(p):state_->p_cache.at(p).kv.pinned;
+}
 
 PdResources PdEngine::resources(int d) const {
     auto& decoder = state_->sys.dst.at(d);
@@ -1732,16 +2040,31 @@ void PdEngine::audit_owners() const {
     const auto& width = s.in.widths;
     const auto require = Host20::require;
     struct Claims {
+#if SF_CLAIMS24
+        sf24::RefCounts24 refs;
+        unordered_map<int, int> pending, commands;
+#else
         unordered_map<int, int> refs, pending, commands;
+#endif
         i64 pinned = 0, writing = 0, reading = 0;
     };
     vector<Claims> claims(decoders());
+#if SF_CLAIMS24
+    static_assert(SF_CLAIMS24 == 1 || SF_CLAIMS24 == 2);
+    for (int i = 0; i < decoders(); ++i)
+        claims[i].refs.prepare(sf24::RefCounts24::Mode(SF_CLAIMS24),
+                               width.size(), s.dst[i].kv.active.size());
+#endif
     unordered_set<i64> migrations;
     vector<i64> pages_held(prefillers()), outstanding(prefillers());
-    auto hold = [&](int p, int pages) { pages_held[p] += pages; ++outstanding[p]; };
+    auto hold = [&](int p, int pages, int id) {
+        if (!a.p_cache.empty()) require(a.p_cache[p].leases.at(id).pages==pages,"P source claim");
+        pages_held[p] += pages;
+        ++outstanding[p];
+    };
     for (int i = 0; i < prefillers(); ++i) {
         outstanding[i] = s.src[i].wait.size();
-        for (auto* j : s.src[i].active) hold(i, j->prompt());
+        for (auto* j : s.src[i].active) hold(i, j->prompt(), j->id);
     }
     auto inspect = [&](const Host20::Command& cmd, PdState::Destination destination) {
         const auto [d,migration] = destination;
@@ -1760,7 +2083,12 @@ void PdEngine::audit_owners() const {
         }
         const auto& owner = h.owners.at(cmd.id);
         ++c.commands[cmd.id];
-        if (cmd.kind == Host20::PD) hold(owner.job->p, cmd.pages);
+        if (cmd.kind == Host20::PD) {
+            if (a.repeat_inflight)
+                require(owner.remaining==1 && cmd.pages==owner.job->prompt()-owner.job->hit,
+                        "replica command extent");
+            hold(owner.job->p, cmd.pages, cmd.id);
+        }
         else {
             for (int key : owner.keys)
                 require(h.host.at(key).state == Host20::Reading, "restore reader");
@@ -1772,6 +2100,15 @@ void PdEngine::audit_owners() const {
         require(wire.queue.size() == wire.destination.size(), "physical command destinations");
         for (size_t i=0; i<wire.queue.size(); ++i) inspect(wire.queue[i],wire.destination[i]);
     }
+    for (const auto& [id,release]:a.source_acks) {
+        require(s.src[release.p].end>s.now,"deferred source acknowledgement");
+        hold(release.p,release.pages,id);
+    }
+    for (int i=0;i<int(a.inbox.size());++i)
+        for (const auto& cmd:a.inbox[i]) {
+            require(cmd.end<=s.now && s.dst[i].end>s.now,"D acknowledgement boundary");
+            inspect(cmd,{i,false});
+        }
     if (a.flow) {
         require(a.flow->size()==a.flying.size()+a.packets.size(),"wire flow conservation");
         map<PdState::Worker,int> pending;
@@ -1819,20 +2156,38 @@ void PdEngine::audit_owners() const {
         const auto& h = *a.hosts[i];
         auto& c = claims[i];
         require(!a.paired || s.src[i].end < 0 || d.end < 0, "overlapping colocated compute");
-        for (auto* j : d.blocked) hold(j->p, j->prompt());
+        for (auto* j : d.blocked) hold(j->p, j->prompt(), j->id);
         require(d.blocked.size() + h.owners.size() == size_t(d.outstanding), "D outstanding");
+        require(a.reception!=PdReception::Slots || h.owners.size()<=size_t(d.width),"D receive slots");
         for (auto& [id, owner] : h.owners) {
             const auto& j = *owner.job;
             require(j.d == i && j.id == id && c.commands[id] == owner.remaining, "D command owner");
             int visible = 0;
             for (auto [key, end] : s.path(id)) {
-                if (owner.remaining && end > j.hit)
-                    require(c.pending.emplace(key, id).second, "two registrations for one key");
-                else { ++c.refs[key]; visible = end; }
+                if (owner.remaining && end > j.hit) {
+                    if (!a.repeat_inflight)
+                        require(c.pending.emplace(key, id).second, "two registrations for one key");
+                } else { ++c.refs[key]; visible = end; }
             }
             c.pinned += (a.generation ? a.sequences[id].kv.held() : j.full()) - visible;
         }
         require(c.pending == h.pending, "unpublished D keys");
+        if (a.repeat_inflight) {
+            require(h.tree.size()==d.kv.active.size(),"replica directory size");
+            // Room can evict leaves and publication can add children.
+            // Rebuild the counts independently at these two boundaries.
+            if (!a.changes.reserved.empty() || !a.changes.published.empty()) {
+                unordered_map<int,int> children;
+                for (const auto& [key,node]:h.tree) if (node.parent>=0) {
+                    require(h.tree.contains(node.parent),"missing replica ancestor");
+                    ++children[node.parent];
+                }
+                for (const auto& [key,node]:h.tree) {
+                    auto it=children.find(key);
+                    require(node.children==(it==children.end()?0:it->second),"replica child count");
+                }
+            }
+        }
         i64 idle = 0;
         for (auto& [key, block] : d.kv.active) {
             require(block.refs == c.refs[key] && h.tree.count(key), "D prefix references");
@@ -1850,13 +2205,19 @@ void PdEngine::audit_owners() const {
         require(stored == h.used && stored <= h.cap && writing == h.writing && writing == c.writing &&
                 reading == h.reading && reading == c.reading, "host physical ownership");
     }
-    for (int i = 0; i < prefillers(); ++i)
-        require(pages_held[i] == s.src[i].used && pages_held[i] <= s.src[i].cap &&
+    for (int i = 0; i < prefillers(); ++i) {
+        if (!a.p_cache.empty()) a.p_cache[i].audit(s.src[i]);
+        require(pages_held[i] == s.src[i].used && used_p(i) <= s.src[i].cap &&
                 outstanding[i] == s.src[i].outstanding, "P physical ownership");
+    }
 }
 
 bool PdEngine::drained() const {
     auto& s = state_->sys;
+    for (const auto& q:state_->inbox) if (!q.empty()) return false;
+    if (!state_->source_acks.empty()) return false;
+    for (const auto& cache:state_->p_cache)
+        if (!cache.leases.empty() || cache.kv.pinned) return false;
     for (const auto& [i,m] : state_->pools) if (m.borrowed) return false;
     if ((state_->flow && !state_->flow->empty()) || !state_->flying.empty() ||
         !state_->packets.empty() || !state_->batches.empty() || !state_->queued_at.empty()) return false;
@@ -1904,7 +2265,8 @@ i64 PdEngine::next_ns() const {
     for (auto& wire : a.wires) if (!wire.queue.empty()) offer(wire.queue.front().end);
     if ((!a.transitions.empty() || !a.deadlines.empty()) &&
         (s.done + a.cancelled < s.in.count() || t >= 0)) offer(a.next_transition());
-    if (t < 0 && !drained()) throw logic_error("PD stalled before drain");
+    // Live dispatch owns the merged calendar and the final stall report.
+    if (t < 0 && !a.live_terminals && !drained()) throw logic_error("PD stalled before drain");
     return t;
 }
 
@@ -1950,6 +2312,14 @@ const PdChanges& PdEngine::begin(i64 now) {
     c.committed.clear();
     c.redirected.clear();
     c.loans.clear();
+    c.admitted.clear();
+    c.selected.clear();
+    c.prefill.clear();
+    c.batch_shares.clear();
+    c.acknowledged.clear();
+    c.held_sources.clear();
+    c.reconciled.clear();
+    a.new_edges.clear();
     if (a.flow) {
         auto done=a.settle();
         // A D retirement may change the placement predicted by a running
@@ -1960,6 +2330,8 @@ const PdChanges& PdEngine::begin(i64 now) {
     }
     else if (a.feedback && a.frontier.retire(a)) return c;
 
+    for (size_t i=0;i<a.polls.size();++i) a.polls[i]={s.dst[i].end<0};
+    if (!a.source_acks.empty()) a.flush_sources();
     // Deferred stops already observed inside an indivisible batch take
     // effect before that batch can announce a successful last token. A new
     // cancellation tied with retirement wins only for generation.
@@ -1971,8 +2343,13 @@ const PdChanges& PdEngine::begin(i64 now) {
     }
     auto old = s.vacant.size();
     for (auto& d : s.dst) if (d.end == now) {
+        // Deferred stops already left the batch. Only surviving members
+        // receive the output of this actual (possibly wire-delayed) step.
+        if (a.decode_first) for (auto& m:d.active)
+            if (m.due-d.round==m.j->a.d) m.j->first=now;
         if (a.generation) a.retire_steps(d);
         else s.retire(d);
+        if (a.step_receiver() && !d.blocked.empty()) d.retry=true;
     }
     a.collect(old);
     while (!a.deadlines.empty() && a.deadlines.begin()->first == now) {
@@ -1982,6 +2359,15 @@ const PdChanges& PdEngine::begin(i64 now) {
     }
     a.advance();
     if (!c.retired.empty() && !a.deferred_pages.empty()) a.resolve_pages();
+    // An idle decoder can poll the old queue on receipt, then poll again
+    // when this frame's prefills enqueue. A busy decoder instead drains its
+    // inbox at its step boundary. Coalesce all receipts of one decoder.
+    if (!a.polls.empty()) for (const auto& ack:c.acknowledged) {
+        const int i=ack.d;
+        auto& poll=a.polls[i];
+        if (!poll.idle || exchange(poll.received,true) || s.dst[i].blocked.empty()) continue;
+        if (a.d_windows.empty() || now>=a.d_windows[i].ready_ns) a.reserve(i);
+    }
     old = s.vacant.size();
     a.resize_pools();
     a.retire_prefills();
@@ -2040,6 +2426,13 @@ void PdEngine::assign(int id, int p) {
 }
 
 void PdEngine::schedule() { schedule(INT64_MAX, 0); }
+
+#if SF_QUIET24
+bool PdEngine::quiet_decode24(std::int64_t external, Quiet24& run) {
+    if (state_->policy.mode != PdCacheMode::Local) return false;
+    return quiet24(*state_, external, run);
+}
+#endif
 
 const optional<PdSpan>& PdEngine::schedule(i64 external_ns, int quiet) {
     auto& a = *state_;

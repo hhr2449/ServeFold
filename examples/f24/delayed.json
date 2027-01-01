@@ -1,0 +1,15 @@
+{
+  "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+  "kv": [
+    400,
+    528
+  ],
+  "local": 192,
+  "lag": [
+    72000000,
+    0
+  ],
+  "local_at": 55000000,
+  "ttft_ns": 550000000,
+  "e2e_ns": 635000000
+}

@@ -1,0 +1,17 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic path affinity with a repeated suffix under different parents",
+  "p":[[8,1,2,0,32,32],[8,1,2,0,32,32]],
+  "d":[[8,1,6,0],[8,1,6,0]],
+  "wire":{"page_bytes":4,"ns_per_page":2},
+  "deployment":"paired",
+  "route":"prefix",
+  "slo":{"ttft_ns":4,"e2e_ns":18},
+  "requests":[
+    {"id":"a","p":32,"d":2,"keys":["A",9]},
+    {"id":"b","p":32,"d":2,"keys":["B",9]},
+    {"id":"a1","floor_ns":11,"p":32,"d":2,"keys":["A",9]},
+    {"id":"a2","floor_ns":11,"p":32,"d":2,"keys":["A",9]},
+    {"id":"b1","floor_ns":11,"p":32,"d":2,"keys":["B",9]}
+  ]
+}

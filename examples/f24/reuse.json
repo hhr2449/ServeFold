@@ -1,0 +1,16 @@
+{
+  "schema":"ServeFold.live24/1",
+  "pricing": {"scope":"component_estimate","profile":"profile.json","target":"target.json","reuse":"proportional"},
+  "first_token": "D",
+  "p": [[288,1,0,0,768,768]],
+  "d": [[288,1,0,0]],
+  "wire": {"page_bytes":2359296,"policy":"fifo"},
+  "requests": [
+    {"id":"X","p":546,"d":4,"keys":[1,2,3,4,5,6,7,8,9,10,11]},
+    {"id":"Y","p":546,"d":4,"keys":[1,2,3,4,5,6,7,8,9,10,11]}
+  ],
+  "prefill_cache":true,
+  "d_reservation":"step",
+  "p_release":"step",
+  "slo":{"ttft_ns":900000000,"e2e_ns":1100000000}
+}

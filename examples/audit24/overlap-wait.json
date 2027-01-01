@@ -1,0 +1,122 @@
+{
+  "schema": "ServeFold.batch24/1",
+  "base": {
+    "schema": "ServeFold.live24/1",
+    "source": "H R5 synthetic",
+    "route": "resident",
+    "first_token": "D",
+    "prefill_cache": true,
+    "p": [
+      [
+        16,
+        1,
+        0,
+        1,
+        64,
+        64
+      ]
+    ],
+    "d": [
+      [
+        4,
+        1,
+        5,
+        0
+      ]
+    ],
+    "wire": {
+      "page_bytes": 4,
+      "ns_per_page": 20
+    },
+    "slo": {
+      "ttft_ns": 135,
+      "e2e_ns": 135
+    },
+    "requests": [
+      {
+        "id": "long",
+        "p": 48,
+        "d": 1,
+        "keys": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "id": "short",
+        "p": 16,
+        "d": 1,
+        "keys": [
+          "a"
+        ],
+        "floor_ns": 49
+      },
+      {
+        "id": "child",
+        "p": 16,
+        "d": 1,
+        "keys": [
+          "a"
+        ],
+        "parents": [
+          {
+            "id": "short"
+          }
+        ]
+      },
+      {
+        "id": "cancel",
+        "p": 17,
+        "d": 1,
+        "keys": [
+          "x"
+        ],
+        "floor_ns": 200,
+        "cancel_ns": 201
+      },
+      {
+        "id": "unreleased",
+        "p": 1,
+        "d": 1,
+        "parents": [
+          {
+            "id": "cancel"
+          }
+        ]
+      }
+    ],
+    "host_pages": 0,
+    "inflight_kv": "wait",
+    "observability": "requests",
+    "audit": false
+  },
+  "candidates": [
+    {
+      "name": "single",
+      "set": {
+        "inflight_kv": "wait"
+      }
+    },
+    {
+      "name": "dual",
+      "set": {
+        "d": [
+          [
+            4,
+            1,
+            5,
+            0
+          ],
+          [
+            4,
+            1,
+            5,
+            0
+          ]
+        ],
+        "inflight_kv": "wait"
+      }
+    }
+  ]
+}

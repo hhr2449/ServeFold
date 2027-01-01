@@ -1,0 +1,15 @@
+{
+  "schema":"ServeFold.j2compare/1",
+  "input":{"trace":"capacity.csv","format":"csv"},
+  "system":{
+    "p":[[1,2,1,0,32,16],[2,2,1,0,32,16]],
+    "d":[[4,2,1,0],[4,2,1,0]],
+    "wire":{"page_bytes":4,"ns_per_page":4}
+  },
+  "placements":[
+    {"name":"split0","routes":[[1,0],[1,1],[1,-1],[0,0],[0,1],[0,0]],"groups":[[0,1],[2,2]]},
+    {"name":"split1","routes":[[1,0],[1,1],[1,-1],[0,0],[0,1],[0,0]],"groups":[[0,0],[1,2]]}
+  ],
+  "slo":{"ttft_ns":6,"e2e_ns":11,"required_percent":100},
+  "explain":["split0","split1"]
+}

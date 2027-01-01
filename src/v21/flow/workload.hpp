@@ -318,6 +318,15 @@ public:
     }
     const auto& edge_lags() const { return lags_; }
 
+    // An absolute child bound participates in the max over producers.
+    // The legacy relative delay, if any, still follows that barrier.
+    void child_floor(int id, FlowTime at) {
+        if (at < 0 || !models_.empty() || graph_.at(id).parent < 0)
+            throw std::invalid_argument("invalid child floor");
+        if (ready_.empty()) ready_.resize(graph_.size());
+        ready_[id] = std::max(ready_[id], at);
+    }
+
     // Optional uniform extra demand in [0, max_extra_ns] with integer ns resolution.
     void tool_jitter(std::uint64_t seed, std::uint32_t max_extra_ns) {
         if (!models_.empty()) throw std::logic_error("configure tool jitter before dispatch");

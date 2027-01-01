@@ -1,0 +1,46 @@
+{
+  "ticket": {
+    "schema": "ServeFold.recheck24/1",
+    "binding": "aad8f71fe240aa877287a18b216742b9e478c8fadc897c6f1ccecc7972cbb467",
+    "arm": "urgent",
+    "unit": "ns"
+  },
+  "events": [
+    {
+      "sent": 72078116,
+      "received": 94953702,
+      "start": 438884105,
+      "verified": 475740730,
+      "published": 555606911,
+      "registered": 582049204,
+      "first": 603898878,
+      "finish": 673889219,
+      "released": 673919619,
+      "wait": 343930403
+    },
+    {
+      "sent": 70301,
+      "received": 24527380,
+      "start": 24638160,
+      "verified": 73138008,
+      "published": 178749721,
+      "registered": 209192072,
+      "first": 230970976,
+      "finish": 301594238,
+      "released": 301628858,
+      "wait": 110780
+    },
+    {
+      "start": 302024479,
+      "wait": 247024479,
+      "first": 367968592,
+      "finish": 438595235,
+      "released": 438633935
+    }
+  ],
+  "provenance": {
+    "archive": "V23/F/j2test01",
+    "sha256": "f779c0fae34bdd88f1eb268b6fa5d6a3b2b2fe1ae6c31d6501e9cb65744ba81f",
+    "record": "window3-urgent"
+  }
+}

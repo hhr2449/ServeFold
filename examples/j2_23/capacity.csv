@@ -1,0 +1,7 @@
+request_id,arrival_ns,input_length,output_length
+east-a,100,16,2
+east-b,101,16,2
+observer,102,16,1
+west-a,120,16,2
+west-b,120,16,2
+west-c,140,16,2

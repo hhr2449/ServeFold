@@ -1,6 +1,10 @@
 #pragma once
+#define SF_PREFILL_OBSERVER24 1
 #include "../cost/batch.hpp"
 #include "../fast/merge_span.hpp"
+#if SF_QUIET24
+#include "../fast/quiet24.hpp"
+#endif
 #include "../fast/progress_front.hpp"
 #include "../fast/write_retry.hpp"
 #include "flow_link.hpp"
@@ -53,7 +57,26 @@ struct PdMoveHit {
     int id, d, key, pages;
 };
 
-enum class PdWaitReason { PendingKey, Pinned, HostLocked, Writing, Migration, Loan };
+enum class PdWaitReason { PendingKey, Pinned, HostLocked, Writing, Migration, Loan, Slot, Step };
+enum class PdReception { Pages, Slots, Step, Poll };
+enum class PdReadyOrder { Ready, Reserve, Arrival };
+struct PdSourceAck { std::int64_t serial; int id,p,pages; };
+struct PdAck {
+    std::int64_t serial, received_ns;
+    int id,d;
+    bool cancelled;
+};
+struct PdLiveOptions {
+    bool decode_first=false;
+    bool prefill_cache=false;
+    bool coalesce=false;
+    PdReception reception=PdReception::Pages;
+    bool source_step=false;
+    bool repeat_inflight=false;
+    PdReadyOrder order=PdReadyOrder::Ready;
+    bool fractional=false;
+};
+struct PdReconciled { int id,d,pages; };
 struct PdWait {
     int id, d;
     PdWaitReason reason;
@@ -78,6 +101,18 @@ struct PdReservation {
 struct PdUnlock {
     int id, p;
 };
+
+// Live receipts. A selected decoder can still wait for its first reservation.
+struct PdAdmission { int id, p, pages; };
+struct PdPlacement { int id, p, d; };
+enum class PdPrefillOp { Admit, Publish, Reserve, Unlock, Wait };
+using PdPrefillObserver=std::function<void(std::int64_t,int,int,int,bool)>;
+struct PdPrefillEvent {
+    PdPrefillOp op;
+    int id,p,lookup,reused,shared,evicted,pinned,idle,lease,miss;
+    int batch_pages=0;
+};
+struct PdBatchShare { int p,id,producer,start_page,pages,prior_pages; };
 
 struct PdCancelled {
     int id, p, d, outputs;
@@ -133,6 +168,13 @@ struct PdChanges {
     std::vector<PdCommit> committed;
     std::vector<PdRedirect> redirected;
     std::vector<PdLoan> loans;
+    std::vector<PdAdmission> admitted;
+    std::vector<PdPlacement> selected;
+    std::vector<PdPrefillEvent> prefill;
+    std::vector<PdBatchShare> batch_shares;
+    std::vector<PdAck> acknowledged;
+    std::vector<PdSourceAck> held_sources;
+    std::vector<PdReconciled> reconciled;
 };
 
 struct PdResources {
@@ -178,6 +220,16 @@ public:
     int templates() const;
     std::pair<int, int> shape(int template_id) const;
     int submit(int template_id);
+    // Bind one dynamic attempt without changing its tenant or prefix namespace.
+    // The actual D reservation still waits for P completion.
+    void pin_decoder(int physical, int decoder);
+    // In a fixed-output dynamic workflow, a new stop tied with the last token
+    // loses on either worker. Does not change pre-existing or in-flight stops.
+    // decode_first charges all output tokens to D, including one-token jobs.
+    void live_terminals(PdLiveOptions options={});
+    // now, P worker, publishing dispatch, page in that prompt, present.
+    // Changes follow the physical cache; observer delay belongs to the router.
+    void observe_prefill(PdPrefillObserver fn);
     // A history can change the prompt length. Keep only the template output limit.
     int submit_content(int template_id, std::span<const std::uint64_t> tokens, int model, int tenant);
     void generation(PdGeneration hooks); // opt in before first begin, requires dynamic()
@@ -209,16 +261,20 @@ public:
     void cancel_at(int id, std::int64_t at_ns); // future time, even after dispatch
     int outstanding(int p) const;
     int used_p(int p) const;
+    int leased_p(int p) const; // logical pages, including multiple readers
     PdResources resources(int d) const;
     void audit_owners() const;  // optional full ownership reconstruction
 
-    std::int64_t next_ns() const;                  // -1 when native resources are idle
+    std::int64_t next_ns() const; // -1 when no native event remains. Live callers also check drained().
     const PdChanges& begin(std::int64_t now);     // valid until next begin
     const PdChanges& current() const;             // same frame, including on a fork
     // false skips the least scan (-1). Fixed routes remain authoritative.
     std::optional<PdArrival> pending(bool suggest = true) const;
     void assign(int id, int actual_p);            // consumes one arrival
     void schedule();                              // close this timestamp
+#if SF_QUIET24
+    bool quiet_decode24(std::int64_t external, Quiet24& run);
+#endif
     // Explicit folding only. The returned view expires at the next begin.
     const std::optional<PdSpan>& schedule(std::int64_t external_ns, int quiet);
     // Counts proposals passed to fold_pd, before any subsequent shorten().

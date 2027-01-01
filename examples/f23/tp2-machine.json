@@ -1,0 +1,30 @@
+{
+  "gpu": "RTX 4090",
+  "aliases": [
+    "122f09677f5a",
+    "7e3449a62c92"
+  ],
+  "model": "Qwen3-8B",
+  "vllm": "0.31.0",
+  "torch": "2.13.0+cu130",
+  "pages": [
+    144
+  ],
+  "unit": "ns",
+  "speculative": false,
+  "dtype": "bfloat16",
+  "enforce_eager": true,
+  "max_model_len": 2048,
+  "max_num_seqs": 12,
+  "max_num_batched_tokens": 384,
+  "enable_chunked_prefill": true,
+  "enable_prefix_caching": true,
+  "block_size": 16,
+  "async_scheduling": false,
+  "scheduler_reserve_full_isl": true,
+  "tensor_parallel_size": 2,
+  "pipeline_parallel_size": 1,
+  "frames": "4a1dec7dd8c128f311b539da8b7dfb474b98b15bfd1131c526da09d4389d5da0",
+  "capture": "46448fc0d1f3e49f8ccf381840d23bf1974e38a13f6206073b20da17c7698e64",
+  "arm": "code37271-144"
+}

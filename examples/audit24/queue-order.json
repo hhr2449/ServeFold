@@ -1,0 +1,146 @@
+{
+  "schema": "ServeFold.batch24/1",
+  "base": {
+    "schema": "ServeFold.live24/1",
+    "source": "H N04r",
+    "first_token": "D",
+    "route": "least",
+    "p_release": "step",
+    "d_reservation": "poll",
+    "inflight_kv": "repeat",
+    "host_pages": 0,
+    "p": [
+      [
+        16,
+        1,
+        0,
+        1,
+        128,
+        128
+      ],
+      [
+        16,
+        1,
+        0,
+        1,
+        128,
+        128
+      ],
+      [
+        16,
+        1,
+        0,
+        1,
+        128,
+        128
+      ],
+      [
+        16,
+        1,
+        0,
+        1,
+        128,
+        128
+      ]
+    ],
+    "d": [
+      [
+        32,
+        1,
+        10,
+        0
+      ]
+    ],
+    "wire": {
+      "page_bytes": 12,
+      "ns_per_page": 48
+    },
+    "slo": {
+      "ttft_ns": 600,
+      "e2e_ns": 600
+    },
+    "audit": false,
+    "observability": "requests",
+    "requests": [
+      {
+        "id": "L",
+        "p": 16,
+        "d": 40
+      },
+      {
+        "id": "B",
+        "p": 48,
+        "d": 1,
+        "floor_ns": 5,
+        "model_timeout_ns": 499
+      },
+      {
+        "id": "A",
+        "p": 64,
+        "d": 1,
+        "floor_ns": 1,
+        "model_timeout_ns": 503
+      },
+      {
+        "id": "C",
+        "p": 16,
+        "d": 1,
+        "floor_ns": 43,
+        "model_timeout_ns": 470
+      },
+      {
+        "id": "K",
+        "p": 16,
+        "d": 1,
+        "parents": [
+          {
+            "id": "B"
+          },
+          {
+            "id": "C"
+          }
+        ]
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "name": "ready"
+    },
+    {
+      "name": "reserve",
+      "set": {
+        "d_order": "reserve"
+      }
+    },
+    {
+      "name": "arrival",
+      "set": {
+        "d_order": "arrival"
+      }
+    },
+    {
+      "name": "dual",
+      "set": {
+        "d": [
+          [
+            32,
+            1,
+            10,
+            0
+          ],
+          [
+            32,
+            1,
+            10,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "fixed",
+      "freeze_from": "reserve"
+    }
+  ]
+}

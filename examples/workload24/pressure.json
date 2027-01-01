@@ -1,0 +1,17 @@
+{
+  "schema": "ServeFold.live24/1",
+  "source": "Synthetic capacity template. Replace requests with workload24.",
+  "p": [[12288,16,40000,2000,4096,2048],[12288,16,40000,2000,4096,2048]],
+  "d": [[32768,16,850000,70000],[32768,16,850000,70000]],
+  "wire": {"page_bytes":4096,"ns_per_page":4500,"setup_ns":7000},
+  "route": "least",
+  "feedback_ns": 250000,
+  "slo": {"ttft_ns":250000000,"e2e_ns":7000000000},
+  "key_pages": 4,
+  "prefill_cache": true,
+  "prefill_coalesce": false,
+  "first_token": "P",
+  "audit": false,
+  "observability": "requests",
+  "requests": [{"id":"replace","p":512,"d":12}]
+}

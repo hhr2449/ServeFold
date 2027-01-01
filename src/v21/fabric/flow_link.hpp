@@ -22,8 +22,9 @@ struct PdFlowFrame {
 };
 
 // Store and forward, weighted processor sharing on the current hop only.
-// Work is bytes * ns_per_page in Q24. One ns supplies page_bytes << 24
-// units. Round each share down, and completion up to an integer tick.
+// Legacy mode floors shares on a Q24 grid. live24 keeps bytes * ns_per_page
+// on a rational grid whose denominator follows contention. One ns supplies
+// page_bytes units before scaling. Complete on integer ticks.
 // Never donate unused service from a finishing tick to another packet.
 class PdFlowNetwork {
     using Time = std::int64_t;
@@ -34,21 +35,24 @@ class PdFlowNetwork {
         Time bytes, weight, entered=0, ready=0, first=-1;
         int ordinal=0;
         Work remaining=0;
+        std::uint64_t scale=1;
         int parts=1, priority=-1; // >=0 selects a nonpreemptive PD page queue
         int link() const { return path[ordinal]; }
     };
     std::vector<PdLink> prices_;
     PdSharing mode_;
+    bool fractional_=false;
     Time capacity_, now_=0;
     using Key=std::pair<Time,int>;
     std::map<Key,Flow> live_;
     std::size_t commands_=0, paged_=0;
+    Time grid() const { return fractional_ ? 1 : unit; }
 
     void validate(std::span<const int> path, Time bytes) const {
         if (path.empty() || bytes<=0) throw std::invalid_argument("empty flow or path");
         for (int i:path) {
             const auto price=prices_.at(i);
-            if (Work(bytes)*price.ns_per_page > ~Work(0)/unit)
+            if (!fractional_ && Work(bytes)*price.ns_per_page > ~Work(0)/unit)
                 throw std::overflow_error("flow work outside Q24 range");
         }
     }
@@ -59,7 +63,8 @@ class PdFlowNetwork {
         f.entered=now_;
         f.first=-1;
         f.ready=now_+price.setup_ns;
-        f.remaining=Work(f.bytes)*price.ns_per_page*unit;
+        f.scale=1;
+        f.remaining=Work(f.bytes)*price.ns_per_page*grid();
     }
     struct Rates {
         std::vector<Time> totals;
@@ -95,16 +100,37 @@ class PdFlowNetwork {
         }
         return r;
     }
-    Work speed(const Flow& f,const std::vector<Time>& totals) const {
-        return Work(capacity_)*f.weight/totals[f.link()];
+    struct Share { Work per_ns; std::uint64_t grow; };
+    Share share(const Flow& f,const std::vector<Time>& totals) const {
+        const auto total=std::uint64_t(totals[f.link()]);
+        const Work num=Work(fractional_ ? capacity_/unit : capacity_)*f.weight;
+        const Work whole=num/total;
+        if (!fractional_) return {whole,1};
+        const Work rem=num%total;
+        if (!rem) return {whole*f.scale,1};
+        // Express both the balance and the new rate on a common integer
+        // scale. Splitting the same service at an unrelated event costs
+        // nothing. For live24 a tick is below 2^95 after scaling.
+        const auto residue=std::uint64_t(rem*f.scale%total);
+        const auto grow=total/std::gcd(residue,total);
+        // Keep one spare bit for the final tick. An inexact result must
+        // not silently enter a deployment comparison.
+        if (grow>1 && (f.scale>UINT64_MAX/grow || f.remaining>(~Work(0)>>1)/grow))
+            throw std::overflow_error("exact flow share exceeds 64-bit denominator or 127-bit work");
+        const auto scale=f.scale*grow;
+        return {whole*scale+rem*scale/total,grow};
     }
     Time boundary(const Rates& r) const {
         if (live_.empty()) return -1;
         Work delay=~Work(0);
         for (const auto& [id,f]:live_) {
             if (f.ready<=now_ && !r.runs(f)) continue;
-            const Work delta=f.ready>now_ ? Work(f.ready-now_) :
-                1+(f.remaining-1)/speed(f,r.totals);
+            Work delta;
+            if (f.ready>now_) delta=Work(f.ready-now_);
+            else {
+                const auto rate=share(f,r.totals);
+                delta=1+(f.remaining*rate.grow-1)/rate.per_ns;
+            }
             delay=std::min(delay,delta);
         }
         if (delay>Work(std::numeric_limits<Time>::max()-now_))
@@ -117,6 +143,10 @@ public:
         if (prices_.empty() || page_bytes<=0) throw std::invalid_argument("invalid flow network");
         for (auto p:prices_) if (p.ns_per_page<1 || p.setup_ns<0)
             throw std::invalid_argument("invalid flow link price");
+    }
+    void preserve_fractions() {
+        if (!live_.empty()) throw std::logic_error("select flow precision before sending");
+        fractional_=true;
     }
     bool empty() const { return live_.empty(); }
     std::size_t size() const { return commands_; }
@@ -173,12 +203,23 @@ public:
             auto [id,part]=key;
             if (f.ready>start || !r.runs(f)) { ++it; continue; }
             if (f.first<0) f.first=start;
-            const auto service=std::min(f.remaining,speed(f,r.totals)*Work(time-start));
+            const auto rate=share(f,r.totals);
+            f.remaining*=rate.grow;
+            f.scale*=rate.grow;
+            const auto service=std::min(f.remaining,rate.per_ns*Work(time-start));
             f.remaining-=service;
-            const long double scale=static_cast<long double>(prices_[f.link()].ns_per_page)*unit;
+            const long double scale=static_cast<long double>(prices_[f.link()].ns_per_page)*grid()*f.scale;
             out.slices.push_back({id,f.ordinal,f.link(),start,time,f.weight,r.totals[f.link()],
                                   service/scale,f.remaining/scale,part});
-            if (f.remaining) { ++it; continue; }
+            if (f.remaining) {
+                if (f.scale>1) {
+                    const auto common=std::gcd(std::uint64_t(f.remaining%f.scale),f.scale);
+                    f.remaining/=common;
+                    f.scale/=common;
+                }
+                ++it;
+                continue;
+            }
             out.hops.push_back({id,f.ordinal,f.link(),f.entered,f.first,time,part});
             // Release the next page to the first hop only now. Each page
             // pays setup on every hop and can overlap the previous page.

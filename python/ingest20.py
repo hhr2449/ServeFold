@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 import csv
+from hashlib import sha256
 from decimal import Decimal
 from itertools import islice
 import json
@@ -102,7 +103,7 @@ def _shared_counts(db):
     return shared_ids, shared_uses
 
 
-def _convert(inp, db, trace, mapping, fmt, start, limit):
+def _convert(inp, db, trace, mapping, fmt, start, limit, speed=1, offset=0):
     db.execute("CREATE TABLE ids (external TEXT PRIMARY KEY, source_row INTEGER) WITHOUT ROWID")
     db.execute("CREATE TABLE paths (path BLOB PRIMARY KEY, uses INTEGER) WITHOUT ROWID")
     if fmt == "csv":
@@ -118,7 +119,7 @@ def _convert(inp, db, trace, mapping, fmt, start, limit):
     count = prompts = outputs = pages = labeled = ties = 0
     previous = -1
     stop = None if limit is None else start + limit
-    for i, row in enumerate(islice(rows, start, stop), start):
+    for i, row in enumerate(islice(rows, start-offset, None if stop is None else stop-offset), start):
         line = rows.line_num if fmt == "csv" else i + 1
         try:
             if fmt == "csv":
@@ -148,9 +149,9 @@ def _convert(inp, db, trace, mapping, fmt, start, limit):
                        (packed,))
         if count == 0:
             origin = ts
-        elif ts == last:
+        elif (ts-origin)//speed == (last-origin)//speed:
             ties += 1
-        writer.writerow([ts - origin, p, d, " ".join(map(str, labels))])
+        writer.writerow([(ts-origin)//speed, p, d, " ".join(map(str, labels))])
         ids.writerow([count, ext, i, ts])
         previous, last = raw, ts
         count += 1
@@ -162,15 +163,17 @@ def _convert(inp, db, trace, mapping, fmt, start, limit):
         raise ValueError(f"window from source row {start}: found {count} rows, expected {limit or 'at least 1'}")
     shared, uses = _shared_counts(db)
     return dict(start=start, stop=start + count, requests=count, external_id=key or "source_row",
-                time_column=time, time_unit=unit, origin_ns=origin, span_ns=last - origin,
+                time_column=time, time_unit=unit, origin_ns=origin, span_ns=(last-origin)//speed,
                 normalization="floor to integer ns, subtract first selected arrival",
                 tie_order="source order", tied_arrivals=ties, prompt_tokens=prompts, output_tokens=outputs,
                 page_size=PAGE, prompt_pages=pages, labeled_pages=labeled, shared_ids=shared,
                 shared_page_uses=uses, sharing="complete label path from root, single model, selected window")
 
 
-def ingest(source, out, *, format="csv", start=0, limit=None, page_size=PAGE):
+def ingest(source, out, *, format="csv", start=0, limit=None, page_size=PAGE, speed=1):
     """Write trace.csv, ids.csv and manifest.json into a new directory. Rows start at zero."""
+    if type(speed) is not int or speed < 1:
+        raise ValueError("speed must be a positive integer arrival multiplier")
     if format not in ("csv", "qwen-b"):
         raise ValueError("format must be csv or qwen-b")
     if type(page_size) is not int or page_size != PAGE:
@@ -183,6 +186,37 @@ def ingest(source, out, *, format="csv", start=0, limit=None, page_size=PAGE):
     sha = digest(source)
     if format == "qwen-b" and sha != QWEN_SHA:
         raise ValueError(f"Qwen Bailian B SHA-256 mismatch ({sha}); supply the complete file from {QWEN_URL}")
+    return _materialize(source, out, format, start, limit, speed, sha)
+
+
+def qwen_windows(source, windows, staging):
+    """One pass over the pinned source, retaining only selected lines until SHA verification."""
+    with tempfile.TemporaryDirectory(dir=staging.parent) as tmp:
+        h = sha256()
+        selected = []
+        with source.open("rb", buffering=1<<20) as stream:
+            cursor = 0
+            for i,span in enumerate(windows):
+                for raw in islice(stream, span["start"]-cursor):
+                    h.update(raw)
+                part = Path(tmp)/f"{i}.jsonl"
+                with part.open("wb") as output:
+                    for raw in islice(stream, span["limit"]):
+                        h.update(raw)
+                        output.write(raw)
+                cursor = span["start"]+span["limit"]
+                selected.append(part)
+            for block in iter(lambda: stream.read(1<<20), b""):
+                h.update(block)
+        sha = h.hexdigest()
+        if sha != QWEN_SHA:
+            raise ValueError(f"Qwen Bailian B SHA-256 mismatch ({sha}); supply the complete file from {QWEN_URL}")
+        return [_materialize(part, staging/f"w{i}/input", "qwen-b", span["start"], span["limit"],
+                             span.get("speed",1), sha, offset=span["start"])
+                for i,(part,span) in enumerate(zip(selected,windows,strict=True))]
+
+
+def _materialize(source, out, format, start, limit, speed, sha, offset=0):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         root = Path(tmp) / "result"
@@ -195,11 +229,13 @@ def ingest(source, out, *, format="csv", start=0, limit=None, page_size=PAGE):
             old_limit = csv.field_size_limit()
             csv.field_size_limit(max(old_limit, 11 * (MAX_TOKENS // PAGE)))
             try:
-                meta = _convert(inp, db, data, ids, format, start, limit)
+                meta = _convert(inp, db, data, ids, format, start, limit, speed, offset)
             except csv.Error as exc:
                 raise ValueError(f"invalid CSV: {exc}") from exc
             finally:
                 csv.field_size_limit(old_limit)
+        if speed != 1:
+            meta.update(speed=speed, normalization="floor to ns, subtract first selected arrival, floor divide by speed")
         meta.update(schema_version="1.0", format=format, source=QWEN_URL if format == "qwen-b" else source.name,
                     source_sha256=sha, trace_sha256=digest(trace), ids_sha256=digest(mapping))
         (root / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -214,6 +250,7 @@ def cli(argv):
     parser.add_argument("--format", choices=("csv", "qwen-b"), default="csv")
     parser.add_argument("--start", type=int, default=0, help="zero-based first data row")
     parser.add_argument("--limit", type=int, help="exact number of rows to select")
+    parser.add_argument("--speed", type=int, default=1, help="integer arrival speed multiplier after origin reset")
     parser.add_argument("--page-size", type=int, default=PAGE, help="source tokens per label (cluster requires 16)")
     try:
         print(json.dumps(ingest(**vars(parser.parse_args(argv)))))

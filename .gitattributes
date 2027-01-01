@@ -1,3 +1,9 @@
 * text=auto eol=lf
 *.kvt binary
 *.bin binary
+
+# Instrumented fixtures carry their original byte digests, including CRLF.
+examples/f23/** -text
+examples/f24/** -text
+examples/audit24/*.json -text
+examples/workload24/next.json -text

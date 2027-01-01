@@ -1,0 +1,13 @@
+{
+  "trace": "input.csv",
+  "format": "csv",
+  "windows": [{"start": 0, "limit": 3}, {"start": 3, "limit": 5}],
+  "candidates": [
+    {"name": "local", "route": "least", "model": "position",
+     "pool": {"instances": 2, "pages": 96, "budget": 512, "batch": 1}},
+    {"name": "copy", "route": "least", "model": "position",
+     "pool": {"instances": 2, "pages": 96, "budget": 512, "batch": 1},
+     "transfer": {"page_bytes": 4096, "ns_per_page": 100000, "setup_ns": 500000, "min_pages": 2, "shared": true}}
+  ],
+  "slo": {"ttft_ns": 13000000, "e2e_ns": 100000000, "required_percent": 60}
+}

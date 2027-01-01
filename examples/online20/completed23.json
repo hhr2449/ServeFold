@@ -1,0 +1,9 @@
+{
+  "trace": "small.csv",
+  "pool": {"instances": 2, "batch": 4, "budget": 64, "pages": 32},
+  "model": "position",
+  "admission": "known",
+  "route": "kv",
+  "publication": "completed",
+  "advance23": "span"
+}

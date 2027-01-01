@@ -1,0 +1,30 @@
+{
+  "schema":"ServeFold.batch24/1",
+  "base":{
+    "schema":"ServeFold.live24/1",
+    "source":"synthetic reverse delivery on two links and a tool-gated child",
+    "p":[[8,1,8,0,64,64],[8,1,8,0,64,64]],
+    "d":[[16,1,8,0]],
+    "wire":{"policy":"shared","page_bytes":4,"ns_per_page":1,
+            "paths":{"groups":[[0],[1]],"prices":[12,1]}},
+    "host_pages":0,
+    "first_token":"D",
+    "d_reservation":"poll",
+    "p_release":"step",
+    "prefill_cache":true,
+    "observability":"requests",
+    "audit":false,
+    "slo":{"ttft_ns":30,"e2e_ns":32},
+    "requests":[
+      {"id":"slow","p":48,"d":2,"keys":["A","B","C"]},
+      {"id":"fast","p":48,"d":2,"keys":["A","B","D"],"floor_ns":1,
+       "tools":[{"server":0,"duration_ns":2}]},
+      {"id":"child","p":17,"d":1,"keys":["A"],"parents":[{"id":"fast"}]}
+    ]
+  },
+  "candidates":[
+    {"name":"default"},
+    {"name":"independent","set":{"inflight_kv":"repeat"}},
+    {"name":"frozen","set":{"inflight_kv":"repeat"},"freeze_from":"default","against":"independent"}
+  ]
+}

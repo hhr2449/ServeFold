@@ -1,0 +1,7 @@
+{
+  "trace": "cross23.csv",
+  "route": "rr",
+  "pool": {"instances": 2, "batch": 1, "budget": 32, "pages": 3},
+  "transfer": {"page_bytes": 12, "ns_per_page": 450000, "shared": true},
+  "thresholds": [1, 2, 3, 4]
+}

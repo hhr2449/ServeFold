@@ -1,0 +1,19 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic pinned P sharing, subsequent eviction and a decoder-only hit",
+  "p":[[3,1,0,1,64,64],[3,1,0,1,64,64]],
+  "d":[[8,1,3,0],[8,1,3,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4},
+  "prefill_cache":true,
+  "route":"prefix",
+  "compare":true,
+  "override":{"id":"twin","attempt":0,"p":1},
+  "slo":{"ttft_ns":10,"e2e_ns":22},
+  "requests":[
+    {"id":"seed","p":17,"d":2,"keys":["A"],"decoder":0},
+    {"id":"twin","floor_ns":18,"p":17,"d":2,"keys":["A"],"decoder":1},
+    {"id":"pressure","p":48,"d":1,"keys":["B","C","D"],"parents":[{"id":"seed"},{"id":"twin"}]},
+    {"id":"return","p":17,"d":2,"keys":["A"],"decoder":0,"parents":[{"id":"pressure"}]},
+    {"id":"exact","p":16,"d":1,"keys":["A"],"parents":[{"id":"return"}]}
+  ]
+}

@@ -1,0 +1,700 @@
+{
+  "schema": "ServeFold.pdsamples24/1",
+  "unit": "ns",
+  "target": {
+    "gpu": "RTX 4090",
+    "devices": [
+      "122f09677f5a",
+      "7e3449a62c92"
+    ],
+    "tp": 1,
+    "pp": 1,
+    "p": 1,
+    "d": 1,
+    "engine": "vllm",
+    "version": "0.31.0",
+    "torch": "2.13.0+cu130",
+    "dtype": "bfloat16",
+    "model": "Qwen3-8B",
+    "config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "connector": "ExampleConnector",
+    "transport": "AF_UNIX",
+    "batch": 1,
+    "budget": 768,
+    "context": 1024,
+    "async_scheduling": false,
+    "page": 16,
+    "page_bytes": 2359296,
+    "header": 3168,
+    "usable_pages": 288,
+    "suffix": 2,
+    "outputs": 4,
+    "first": "D",
+    "scope": "prepared"
+  },
+  "sources": {
+    "j2cal01": "7a86a3afc06ad9e45b40db0c10d65398706026db9f83af6965deaa650d76a5b8",
+    "j2dev01": "634dca2f459d3d1b1192cc53f895ee0d8910247ec969182925e3c98d9435c3f6"
+  },
+  "samples": [
+    {
+      "archive": "j2cal01",
+      "id": "prepare/1",
+      "role": "P",
+      "tokens": 560,
+      "ns": {
+        "prefill": 184440502,
+        "tail": 47960,
+        "pack": 163826400
+      }
+    },
+    {
+      "archive": "j2cal01",
+      "id": "cal-late-local/2",
+      "role": "local",
+      "tokens": 224,
+      "ns": {
+        "first": 87228926,
+        "decode": 74625941,
+        "release": 37180
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "prepare/0",
+      "role": "P",
+      "tokens": 368,
+      "ns": {
+        "prefill": 196166075,
+        "tail": 110550,
+        "pack": 97477087
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "prepare/1",
+      "role": "P",
+      "tokens": 544,
+      "ns": {
+        "prefill": 175995365,
+        "tail": 54460,
+        "pack": 143644989
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-ready/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 81478144,
+        "decode": 71752015,
+        "release": 48640
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-ready/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 28891608,
+        "verify": 33498357,
+        "publish": 73132207,
+        "register": 24732080,
+        "first": 22799066,
+        "decode": 71426424,
+        "release": 84980
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-ready/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 38220297,
+        "verify": 49449100,
+        "publish": 107798407,
+        "register": 30323221,
+        "first": 22004544,
+        "decode": 71307794,
+        "release": 28620
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-urgent/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 78255278,
+        "decode": 72000714,
+        "release": 81390
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-urgent/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 29272119,
+        "verify": 50124171,
+        "publish": 100877233,
+        "register": 30958353,
+        "first": 22468725,
+        "decode": 70780783,
+        "release": 27530
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-urgent/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 21337533,
+        "verify": 33708038,
+        "publish": 72001525,
+        "register": 24922151,
+        "first": 23006116,
+        "decode": 70790743,
+        "release": 28190
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-long/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 22971957,
+        "verify": 49704280,
+        "publish": 108273278,
+        "register": 30004061,
+        "first": 22208115,
+        "decode": 73680728,
+        "release": 36381
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-long/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 62608047,
+        "decode": 71248583,
+        "release": 32900
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window0-long/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 18665108,
+        "verify": 33609388,
+        "publish": 70211652,
+        "register": 24442679,
+        "first": 21956624,
+        "decode": 70837673,
+        "release": 29530
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-urgent/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 15774551,
+        "verify": 48673858,
+        "publish": 76415634,
+        "register": 24987290,
+        "first": 21618154,
+        "decode": 70562713,
+        "release": 27910
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-urgent/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 62402406,
+        "verify": 49784200,
+        "publish": 103034708,
+        "register": 31954844,
+        "first": 22776546,
+        "decode": 71039073,
+        "release": 28750
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-urgent/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 64999411,
+        "decode": 70558062,
+        "release": 33050
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-long/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 23001197,
+        "verify": 49669700,
+        "publish": 105588183,
+        "register": 31742554,
+        "first": 22128114,
+        "decode": 70751283,
+        "release": 30740
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-long/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 19102639,
+        "verify": 33677228,
+        "publish": 71999095,
+        "register": 24447489,
+        "first": 21886055,
+        "decode": 70902533,
+        "release": 27790
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-long/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 64003509,
+        "decode": 71163874,
+        "release": 49140
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-ready/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 18761148,
+        "verify": 33739028,
+        "publish": 70550222,
+        "register": 25099091,
+        "first": 21880004,
+        "decode": 70690182,
+        "release": 28130
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-ready/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 34070748,
+        "verify": 49958571,
+        "publish": 110359943,
+        "register": 31018482,
+        "first": 21984485,
+        "decode": 72965257,
+        "release": 33680
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window1-ready/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 61459224,
+        "decode": 71629534,
+        "release": 36300
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-long/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 26339693,
+        "verify": 50586962,
+        "publish": 99907661,
+        "register": 31484244,
+        "first": 22373535,
+        "decode": 70900983,
+        "release": 27660
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-long/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 18543717,
+        "verify": 33622318,
+        "publish": 69843711,
+        "register": 24455679,
+        "first": 21986904,
+        "decode": 70542952,
+        "release": 27570
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-long/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 66104993,
+        "decode": 71879305,
+        "release": 34980
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-ready/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 18181227,
+        "verify": 34171359,
+        "publish": 70698512,
+        "register": 24976701,
+        "first": 21958964,
+        "decode": 70123761,
+        "release": 26381
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-ready/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 60796363,
+        "decode": 70959563,
+        "release": 35270
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-ready/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 33947658,
+        "verify": 51832735,
+        "publish": 111056064,
+        "register": 35057110,
+        "first": 21984064,
+        "decode": 72169076,
+        "release": 26530
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-urgent/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 14274099,
+        "verify": 33946238,
+        "publish": 77206826,
+        "register": 24695470,
+        "first": 22030614,
+        "decode": 73163638,
+        "release": 34920
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-urgent/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 21342283,
+        "verify": 61060143,
+        "publish": 101632815,
+        "register": 30210971,
+        "first": 21969914,
+        "decode": 70931043,
+        "release": 26680
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window2-urgent/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 65078261,
+        "decode": 71239864,
+        "release": 33350
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-ready/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 78216068,
+        "decode": 79341690,
+        "release": 39850
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-ready/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 28416418,
+        "verify": 49913431,
+        "publish": 104162020,
+        "register": 30192330,
+        "first": 21873935,
+        "decode": 70790042,
+        "release": 28511
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-ready/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 41177913,
+        "verify": 33571998,
+        "publish": 70009390,
+        "register": 26036433,
+        "first": 22121724,
+        "decode": 70895464,
+        "release": 31000
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-urgent/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 77924037,
+        "decode": 77356155,
+        "release": 36040
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-urgent/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 28195486,
+        "verify": 49962451,
+        "publish": 105598943,
+        "register": 31243253,
+        "first": 22109044,
+        "decode": 71723225,
+        "release": 26530
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-urgent/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 22962786,
+        "verify": 33938649,
+        "publish": 72025925,
+        "register": 24749430,
+        "first": 21853774,
+        "decode": 71580454,
+        "release": 36070
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-long/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 25841992,
+        "verify": 50085871,
+        "publish": 108838760,
+        "register": 31185893,
+        "first": 21880134,
+        "decode": 70659092,
+        "release": 30240
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-long/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 66560524,
+        "decode": 71106674,
+        "release": 38940
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window3-long/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 17808036,
+        "verify": 33668598,
+        "publish": 70324172,
+        "register": 24856530,
+        "first": 21619583,
+        "decode": 70555372,
+        "release": 33311
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-urgent/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 14381139,
+        "verify": 34803930,
+        "publish": 76673285,
+        "register": 25308770,
+        "first": 22498296,
+        "decode": 70555732,
+        "release": 27790
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-urgent/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 25751512,
+        "verify": 49928310,
+        "publish": 121340865,
+        "register": 30399941,
+        "first": 23441657,
+        "decode": 72841867,
+        "release": 40470
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-urgent/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 78856469,
+        "decode": 73548368,
+        "release": 38550
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-long/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 35966452,
+        "verify": 49718600,
+        "publish": 118011298,
+        "register": 31189163,
+        "first": 21769894,
+        "decode": 70935123,
+        "release": 27590
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-long/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 19316369,
+        "verify": 33545428,
+        "publish": 116762465,
+        "register": 25085211,
+        "first": 22527525,
+        "decode": 72372206,
+        "release": 36650
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-long/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 64559220,
+        "decode": 70787413,
+        "release": 36380
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-ready/0",
+      "role": "remote",
+      "tokens": 368,
+      "ns": {
+        "transfer": 13690637,
+        "verify": 34562350,
+        "publish": 77412196,
+        "register": 24641600,
+        "first": 22537665,
+        "decode": 70845613,
+        "release": 34140
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-ready/2",
+      "role": "local",
+      "tokens": 160,
+      "ns": {
+        "first": 64935531,
+        "decode": 73492488,
+        "release": 38050
+      }
+    },
+    {
+      "archive": "j2dev01",
+      "id": "window4-ready/1",
+      "role": "remote",
+      "tokens": 544,
+      "ns": {
+        "transfer": 42073805,
+        "verify": 61330903,
+        "publish": 108846060,
+        "register": 31228323,
+        "first": 22018454,
+        "decode": 71876555,
+        "release": 31710
+      }
+    }
+  ]
+}

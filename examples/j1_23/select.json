@@ -1,0 +1,11 @@
+{
+  "trace": "cross23.csv",
+  "route": "rr",
+  "pool": {"instances": 2, "batch": 1, "budget": 32, "pages": 3},
+  "transfer": {"page_bytes": 12, "ns_per_page": 450000, "shared": true},
+  "thresholds": [1, 2, 3, 4],
+  "contracts": [
+    {"ttft_ns": 5800000, "e2e_ns": 6000000, "required_percent": 100, "budget_gpu_ns": 23360306},
+    {"ttft_ns": 5800000, "e2e_ns": 6000000, "required_percent": 100, "budget_gpu_ns": 23360305}
+  ]
+}

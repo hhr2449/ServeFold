@@ -1,0 +1,67 @@
+{
+  "schema": "ServeFold.j2staging/1",
+  "clock": {
+    "schema": "ServeFold.device23/1",
+    "unit": "ns",
+    "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+    "calibration": "7a86a3afc06ad9e45b40db0c10d65398706026db9f83af6965deaa650d76a5b8",
+    "anchors": [
+      {
+        "decode": 72697682,
+        "first": 24400970,
+        "kv": 352,
+        "publish": 71412314,
+        "register": 25845932,
+        "release": 39450,
+        "transfer": 23347273,
+        "verify": 32433511
+      },
+      {
+        "decode": 72321291,
+        "first": 24527925,
+        "kv": 560,
+        "publish": 114220691,
+        "register": 34220414,
+        "release": 46616,
+        "transfer": 49359630,
+        "verify": 51461874
+      }
+    ],
+    "local": [
+      {
+        "finish": 153831660,
+        "first": 80173062,
+        "released": 153868310,
+        "tokens": 144
+      },
+      {
+        "finish": 161854867,
+        "first": 87228926,
+        "released": 161892047,
+        "tokens": 224
+      }
+    ]
+  },
+  "window": {
+    "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+    "kv": [
+      400,
+      528
+    ],
+    "local": 192,
+    "lag": [
+      0,
+      150000000
+    ],
+    "local_at": 12000000,
+    "ttft_ns": 600000000,
+    "e2e_ns": 685000000
+  },
+  "wire": {
+    "mode": "private"
+  },
+  "rule": "long",
+  "admission": "arrival",
+  "release": "published",
+  "capacity_bytes": 77859936
+}

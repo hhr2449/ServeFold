@@ -169,6 +169,8 @@ def execute(a, limits):
     start, cpu0 = time.perf_counter(), cpu()
     elapsed = lambda: time.perf_counter()-start
     if not binary(a).is_file():
+        if (CORE.parents[1]/'bundle.json').exists():
+            raise ValueError(f'{binary(a).name} is missing. Check the installation with ServeFold.pyz PREFIX --check or reinstall the full bundle in a new directory.')
         target = 'make '+str(binary(a).relative_to(CORE.parents[1]))
         raise ValueError(f'run {target} in the ServeFold source directory first')
     original, grid = candidates(a)

@@ -66,6 +66,7 @@ def weka(a,pkg):
         r.lower=max([scale(r.release)]+[p.lower+scale(g) for p,g in r.delay.items()])
     jobs.sort(key=lambda r:r.lower)
     ids={r:i for i,r in enumerate(jobs)}
+    pack=getattr(a,'paths23',False)
     labels={}
     rows=[]
     for r in jobs:
@@ -75,8 +76,15 @@ def weka(a,pkg):
             for i,h in enumerate(r.hashes):
                 key=(parent,r.row,r.model,None if i<r.shared else r.stream,h)
                 k=4*labels.setdefault(key,len(labels))
-                path.extend((k,k+1,k+2,k+3))
+                if not pack:
+                    path.extend((k,k+1,k+2,k+3))
+                elif not path or k!=parent+1:
+                    # Keep endpoints of consecutive physical page IDs. A cut on
+                    # any other row must also split this row's interval.
+                    if path:path.append(parent+1)
+                    path.append(k)
                 parent=k+3
+            if pack and path:path.append(parent+1)
         edges=[(ids[p],scale(gap)) for p,gap in r.delay.items()]
         rows.append(Job(f'{r.row}/{r.name}',str(r.row),scale(r.release),r.p,r.d,edges,path))
     return rows,len(labels)*4,dict(plays=trees,edges_by_kind=kinds)
@@ -148,10 +156,51 @@ def ouro(a):
         yield str(g),selected[g]
 
 
+def ordered23(data):
+    """First-occurrence page IDs, in the original sample order, with no per-page dict."""
+    n=len(data)
+    order=sorted(range(n),key=data.__getitem__)
+    prev=[-1]*n
+    nxt=[-1]*n
+    for a,b in zip(order,order[1:]):
+        prev[b]=a
+        nxt[a]=b
+    # The largest common prefix with any earlier sample is attained by a
+    # lexicographic neighbor among the remaining rows. Delete the latest row.
+    def common(a,b):
+        lo,hi=0,min(len(a),len(b))//64+1
+        while lo+1<hi:
+            mid=(lo+hi)//2
+            if a[:64*mid]==b[:64*mid]:lo=mid
+            else:hi=mid
+        return lo
+    witness=[(-1,0)]*n
+    for i in reversed(range(n)):
+        a,b=prev[i],nxt[i]
+        if a>=0:
+            witness[i]=(a,common(data[i],data[a]))
+            nxt[a]=b
+        if b>=0:
+            length=common(data[i],data[b])
+            if length>witness[i][1]:witness[i]=(b,length)
+            prev[b]=a
+    paths=[]
+    total=0
+    for i,(j,depth) in enumerate(witness):
+        keys=paths[j][:depth] if depth else array.array('i')
+        stop=total+len(data[i])//64-depth
+        keys.extend(range(total,stop))
+        total=stop
+        paths.append(keys)
+    return paths,total
+
+
 def rollouts(a):
     rows=[]
     labels={}
     groups=set()
+    ordered=getattr(a,'labels23',False)
+    tokens=[]
     src=ouro if a.kind=='ouro' else polaris
     for idx,(uid,group) in enumerate(src(a)):
         if uid in groups:
@@ -164,7 +213,9 @@ def rollouts(a):
             if not p or not d or p!=group[0][0]:
                 raise ValueError(f'inconsistent rollout prompt or empty output in {uid}')
             path=array.array('i')
-            if not a.private:
+            if ordered:
+                tokens.append(p+d[:-4])
+            elif not a.private:
                 seq=p+d[:-4]
                 # KVT stores prefix nodes. A repeated token block after a
                 # different history must not alias its earlier occurrence.
@@ -175,7 +226,63 @@ def rollouts(a):
             rows.append(Job(f'{uid}/{j}',uid,0,len(p)//4,len(d)//4,parents,path))
     if len(groups)!=a.count:
         raise ValueError('short rollout window')
-    return rows,len(labels),dict(groups=len(groups),width=k)
+    total=len(labels)
+    if ordered:
+        paths,total=ordered23(tokens)
+        for i,path in enumerate(paths):rows[i]=rows[i]._replace(labels=path)
+    return rows,total,dict(groups=len(groups),width=k)
+
+
+def packed23(a):
+    """Packed rollout lengths. Only a group's prompt is known to be common."""
+    rows=[]
+    previous={}
+    groups=set()
+    step=None
+    pages=0
+    with a.source.open('rb') as f:
+        for slot,line in enumerate(islice(f,a.start,a.start+a.count)):
+            x=json.loads(line)
+            line_id=a.start+slot
+            keys=('step','rank','dp_rank','local_index','tp_rank','n_sampling','input')
+            if any(type(x[k]) is not int or x[k]<0 for k in keys):
+                raise ValueError(f'expected nonnegative packed integers at row {line_id}')
+            if step is None:
+                step=x['step']
+            uid='/'.join(str(x[k]) for k in keys[:4])
+            if x['step']!=step or x['validate'] is not False or x['tp_rank']!=0 or uid in groups:
+                raise ValueError(f'expected unique training groups on one step, TP rank 0 at row {line_id}')
+            groups.add(uid)
+            p,d=x['input'],x['output']
+            if (not isinstance(d,list) or not d or len(d)!=x['n_sampling'] or not p or
+                    any(type(v) is not int or v<1 or p+v>262144 for v in d)):
+                raise ValueError(f'incomplete group or unsupported lengths at row {line_id}')
+            lane=slot%a.lanes
+            deps=[(i,0) for i in previous.get(lane,())]
+            previous[lane]=range(len(rows),len(rows)+len(d))
+            stop=pages+(0 if a.private else p//16)
+            for j,v in enumerate(d):
+                rows.append(Job(f'{line_id}/{uid}/{j}',uid,0,p,v,deps,array.array('i',range(pages,stop))))
+            pages=stop
+    if len(groups)!=a.count:
+        raise ValueError('short packed group window')
+    return rows,pages,dict(step=step,groups=len(groups),content='private' if a.private else 'within_group_prompt',
+                           dependencies='simulated_lane_barriers',source='packed_lengths')
+
+
+def encode_paths23(rows,n):
+    """Partition [0,n) at the two endpoints of every maximal consecutive range."""
+    cuts={0,n}
+    for r in rows:cuts.update(r.labels)
+    cuts=sorted(cuts)
+    index={x:i for i,x in enumerate(cuts)}
+    for r in rows:
+        endpoints=iter(r.labels)
+        runs=array.array('i')
+        for start,end in zip(endpoints,endpoints,strict=True):
+            runs.extend(range(index[start],index[end]))
+        r.labels[:]=runs
+    return array.array('i',(v-u for u,v in zip(cuts,cuts[1:])))
 
 
 def prepare(a,pkg,out):
@@ -189,6 +296,8 @@ def prepare(a,pkg,out):
         rows,n,detail=weka(a,pkg)
     elif a.kind=='qwen':
         rows,n,detail=qwen(a)
+    elif a.kind=='packed':
+        rows,n,detail=packed23(a)
     else:
         rows,n,detail=rollouts(a)
     if a.private:
@@ -207,8 +316,13 @@ def prepare(a,pkg,out):
     trace=out/'trace.kvt'
     graph=out/'interaction.txt'
     with trace.open('wb') as f,graph.open('w') as g:
-        f.write(struct.pack('<4siii',b'KVT1',1,n,n))
-        f.write(b'\x01\x00\x00\x00'*n)
+        if getattr(a,'paths23',False):
+            widths=encode_paths23(rows,n)
+            f.write(struct.pack('<4siii',b'KVT1',1,n,len(widths)))
+            f.write(widths.tobytes())
+        else:
+            f.write(struct.pack('<4siii',b'KVT1',1,n,n))
+            f.write(b'\x01\x00\x00\x00'*n)
         f.write(struct.pack('<i',len(rows)))
         print(0,edges,0,0,0,0,0,1000,file=g)
         for i,r in enumerate(rows):

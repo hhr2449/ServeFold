@@ -1,0 +1,13 @@
+{
+  "trace": "requests.csv",
+  "replicas": [1, 2],
+  "batches": [1, 4],
+  "budgets": [128, 256],
+  "pages": 128,
+  "tp": 1,
+  "queries": {
+    "loose": {"goal": "min_gpus", "ttft_ns": 100000000},
+    "strict": {"goal": "min_gpus", "ttft_ns": 15000000},
+    "throughput": {"goal": "throughput_per_gpu"}
+  }
+}

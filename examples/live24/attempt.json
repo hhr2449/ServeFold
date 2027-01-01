@@ -1,0 +1,18 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic delayed unlock, retry on P1 and in-flight cancellation",
+  "p":[[4,1,5,0,32,32],[4,1,2,0,32,32]],
+  "d":[[4,1,3,0]],
+  "wire":{"page_bytes":4,"ns_per_page":4,"policy":"fifo"},
+  "feedback_ns":3,
+  "override":{"id":"x","attempt":1,"p":1},
+  "slo":{"ttft_ns":11,"e2e_ns":15},
+  "requests":[
+    {"id":"x","p":3,"d":1,"model_timeout_ns":3,"retries":1,"retry_ns":3},
+    {"id":"stale","floor_ns":7,"p":1,"d":1},
+    {"id":"external","floor_ns":11,"p":1,"d":1},
+    {"id":"after","p":1,"d":1,"parents":[{"id":"x"}]},
+    {"id":"stop","floor_ns":30,"p":16,"d":2,"cancel_ns":36},
+    {"id":"blocked","p":1,"d":1,"parents":[{"id":"after"},{"id":"stop"}]}
+  ]
+}

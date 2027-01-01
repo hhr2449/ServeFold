@@ -1,0 +1,78 @@
+{
+  "schema": "ServeFold.j2online/1",
+  "clock": {
+    "schema": "ServeFold.onlineclock23/1",
+    "unit": "ns",
+    "target": "vllm-0.31.0/Qwen3-8B-BF16/2x4090/ExampleConnector/AF_UNIX/d4",
+    "origin": "synthetic example, arbitrary integer prices",
+    "gaps": {
+      "epoch": 0,
+      "next": 0,
+      "restart": 0,
+      "submit": 0,
+      "dispatch": 0,
+      "local_start": 0
+    },
+    "remote": [
+      {
+        "kv": 320,
+        "reset": 1,
+        "prefill": 4,
+        "p_tail": 1,
+        "pack": 3,
+        "header": 1,
+        "transfer": 2,
+        "verify": 1,
+        "publish": 2,
+        "register": 1,
+        "first": 2,
+        "decode": 3,
+        "release": 1
+      },
+      {
+        "kv": 400,
+        "reset": 1,
+        "prefill": 5,
+        "p_tail": 1,
+        "pack": 3,
+        "header": 1,
+        "transfer": 2,
+        "verify": 2,
+        "publish": 4,
+        "register": 2,
+        "first": 1,
+        "decode": 3,
+        "release": 1
+      }
+    ],
+    "local": [
+      {
+        "tokens": 160,
+        "first": 3,
+        "decode": 3,
+        "release": 1
+      },
+      {
+        "tokens": 208,
+        "first": 4,
+        "decode": 3,
+        "release": 1
+      }
+    ]
+  },
+  "window": {
+    "kv": [
+      320,
+      400
+    ],
+    "local": 160,
+    "local_at": 18,
+    "p_order": [
+      0,
+      1
+    ],
+    "slots": 2,
+    "ttft_ns": 32,
+    "e2e_ns": 36
+  }
+}

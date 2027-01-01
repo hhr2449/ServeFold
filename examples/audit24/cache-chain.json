@@ -1,0 +1,17 @@
+{
+  "schema": "ServeFold.live24/1",
+  "source": "H-R2 synthetic chain",
+  "p": [[3,1,0,1,64,64], [3,1,0,1,64,64]],
+  "d": [[8,1,3,0], [8,1,3,0]],
+  "wire": {"page_bytes":4,"ns_per_page":4},
+  "route": "prefix",
+  "prefill_cache": true,
+  "compare": true,
+  "slo": {"ttft_ns":33, "e2e_ns":48},
+  "requests": [
+    {"id":"A","p":33,"d":2,"keys":["a","b"],"decoder":0},
+    {"id":"B","p":33,"d":2,"keys":["a","b"],"decoder":1,"parents":[{"id":"A"}]},
+    {"id":"K","p":1,"d":1,"parents":[{"id":"B"}]}
+  ],
+  "override": {"id":"B","attempt":0,"p":1}
+}

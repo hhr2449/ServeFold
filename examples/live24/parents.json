@@ -1,0 +1,16 @@
+{
+  "schema":"ServeFold.live24/1",
+  "source":"synthetic join with an intervention on the second root",
+  "p":[[8,1,8,0,16,16],[8,1,8,0,16,16]],
+  "d":[[8,1,8,0],[8,1,8,0]],
+  "wire":{"page_bytes":4096,"ns_per_page":4},
+  "route":"least",
+  "feedback_ns":0,
+  "override":{"id":"right","attempt":0,"p":0},
+  "slo":{"ttft_ns":64,"e2e_ns":96},
+  "requests":[
+    {"id":"left","p":16,"d":3,"keys":["A"]},
+    {"id":"right","p":16,"d":2,"keys":["B"]},
+    {"id":"join","p":17,"d":2,"keys":["A"],"floor_ns":5,"parents":[{"id":"left","lag_ns":2},{"id":"right"}]}
+  ]
+}

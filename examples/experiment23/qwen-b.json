@@ -1,0 +1,92 @@
+{
+  "trace": "qwen_traceB_blksz_16.jsonl",
+  "format": "qwen-b",
+  "windows": [
+    {
+      "start": 149504,
+      "limit": 512,
+      "speed": 1
+    },
+    {
+      "start": 151552,
+      "limit": 512,
+      "speed": 2
+    },
+    {
+      "start": 153600,
+      "limit": 512,
+      "speed": 3
+    }
+  ],
+  "candidates": [
+    {
+      "name": "off-3-least",
+      "pool": {
+        "instances": 3,
+        "pages": 2048,
+        "batch": 24,
+        "budget": 768
+      },
+      "route": "least",
+      "model": "position"
+    },
+    {
+      "name": "off-3-kv",
+      "pool": {
+        "instances": 3,
+        "pages": 2048,
+        "batch": 24,
+        "budget": 768
+      },
+      "route": "kv",
+      "model": "position"
+    },
+    {
+      "name": "link-3-least",
+      "pool": {
+        "instances": 3,
+        "pages": 2048,
+        "batch": 24,
+        "budget": 768
+      },
+      "route": "least",
+      "model": "position",
+      "transfer": {
+        "page_bytes": 4096,
+        "ns_per_page": 250000,
+        "setup_ns": 2000000,
+        "shared": true,
+        "min_pages": 2
+      }
+    },
+    {
+      "name": "link-3-kv",
+      "pool": {
+        "instances": 3,
+        "pages": 2048,
+        "batch": 24,
+        "budget": 768
+      },
+      "route": "kv",
+      "model": "position",
+      "transfer": {
+        "page_bytes": 4096,
+        "ns_per_page": 250000,
+        "setup_ns": 2000000,
+        "shared": true,
+        "min_pages": 2
+      }
+    }
+  ],
+  "slo": {
+    "ttft_ns": 250000000,
+    "e2e_ns": 5000000000,
+    "required_percent": 95
+  },
+  "intervention": {
+    "window": 0,
+    "candidate": "link-3-kv",
+    "source_row": 149507,
+    "instance": 1
+  }
+}

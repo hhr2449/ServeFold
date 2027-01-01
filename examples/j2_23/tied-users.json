@@ -1,0 +1,15 @@
+{
+  "schema":"ServeFold.j2compare/1",
+  "input":{"trace":"tied-users.csv","format":"csv"},
+  "system":{
+    "p":[[3,3,1,0,48,16]],
+    "d":[[2,1,1,0],[2,1,1,0],[2,1,1,0]],
+    "wire":{"page_bytes":4,"ns_per_page":4}
+  },
+  "placements":[
+    {"name":"A","routes":[[0,0],[0,1],[0,2]],"groups":[[0,0,1]]},
+    {"name":"B","routes":[[0,0],[0,1],[0,2]],"groups":[[0,1,1]]}
+  ],
+  "slo":{"ttft_ns":1,"e2e_ns":8,"required_percent":33},
+  "explain":["B","A"]
+}
