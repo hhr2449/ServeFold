@@ -1,0 +1,10 @@
+{
+  "schema": "ServeFold.live24/1",
+  "source": "Synthetic split deployment for the shared request graph",
+  "p": [[32,2,4000000,0,128,128]],
+  "d": [[32,2,5000000,0]],
+  "wire": {"page_bytes": 4096, "ns_per_page": 100000, "policy": "shared"},
+  "first_token": "P",
+  "prefill_cache": true,
+  "slo": {"ttft_ns": 6000000, "e2e_ns": 80000000}
+}

@@ -1,16 +1,28 @@
-ServeFold derives from the authors' KVSim CPU simulator and V11 execution kernel.
-The engine and baselines are project code. No third-party simulator is linked.
+ServeFold
+Copyright 2027 ServeFold contributors
+
+ServeFold's original software and documentation in this distribution are
+licensed under Apache-2.0. See LICENSE. ServeFold derives from the authors'
+KVSim CPU simulator and V11 execution kernel. Separately identified samples,
+third-party packages and measurement inputs keep their own terms.
 
 examples/ouro.kvt is a derived trace of lengths and anonymized shared prefix
 identifiers from hi-todayis-jh/ouro-1.4b-thinking-grpo-ragged-math-154711-20261009-ragged-rl-rollouts
 at revision 3b58d8483b4bbb8a523c74fe8af7b48f87058456. Source and transformation
 metadata are in examples/ouro.json. Apache License 2.0 applies to that sample.
-See examples/LICENSE-Apache-2.0.txt. This license does not cover ServeFold itself.
+See examples/LICENSE-Apache-2.0.txt for the sample's license.
 examples/requests.csv contains synthetic simultaneous requests.
 The shared17, flow17, pd17 and tier17 examples are project fixtures.
 profiles/rtx4090-qwen3-8b.bin is a fitted cost table from timing measurements.
 It contains no weights, tokenizer, device libraries, inference code or prompts.
-The software uses the C++ and Python standard libraries. GCC/libstdc++ and
-Python are supplied by the user. Upstream inference engines used to collect
-measurements and optional external replay tools are separate dependencies.
-No project-wide open source license is assigned by this release candidate.
+The examples/external24 fixtures aisim-{one,four}.json and the menu,
+inflight and delivery subdirectories include normalized AISim 0.15.0
+results on synthetic inputs. Random identifiers were removed. See
+docs/pdcompare24.md for the inputs, transformations and limitations.
+The f23 and f24 examples include recorded development observations
+and shortened device identifiers used to match timing profiles.
+
+The Linux package uses system C/C++ runtime libraries and Python. External
+inference engines, model weights, vLLM wheels, AISim and original research
+traces are not bundled. Their versions and licenses are independent.
+ServeFold is an independent project, unaffiliated with the vLLM project.

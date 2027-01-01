@@ -1,0 +1,9 @@
+{
+  "name": "synthetic-join",
+  "model": "llama-8192",
+  "config": {
+    "page_size": 32, "pages": 256, "max_seqs": 2, "budget": 64,
+    "apc": true, "full_isl": true
+  },
+  "clock": {"kind":"step", "step_ns":8}
+}

@@ -1,0 +1,67 @@
+{
+  "name": "One decoder and a later prompt",
+  "config": {
+    "page_size": 32,
+    "pages": 8,
+    "max_seqs": 2,
+    "budget": 64,
+    "apc": true,
+    "full_isl": true,
+    "policy": "fcfs",
+    "prefill_schedule_interval": 4
+  },
+  "clock": {
+    "kind": "step",
+    "step_ns": 5000000
+  },
+  "requests": [
+    {
+      "id": "stream",
+      "arrival_ns": 0,
+      "prompt_ids": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "output_ids": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209
+      ]
+    },
+    {
+      "id": "follow-up",
+      "arrival_ns": 5000000,
+      "prompt_ids": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400
+      ],
+      "output_ids": [
+        401
+      ]
+    }
+  ]
+}

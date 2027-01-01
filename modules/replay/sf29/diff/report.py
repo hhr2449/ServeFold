@@ -95,10 +95,24 @@ def _flips(metrics):
     return out
 
 
+def scheduler_target(result):
+    """The scheduler being modelled, separate from the implementation build."""
+    if "fast_runtime" in result:
+        return result["fast_runtime"].get("target")
+    if "native_runtime" in result:
+        commit = result["native_runtime"].get("commit")
+        return commit[:8] if commit else None
+    if "release_runtime" in result or result.get("requested_backend", "").startswith("release"):
+        return result["version"].removesuffix("+cpu") if "version" in result else None
+    return None
+
+
 def _metadata(result):
-    return {k: result[k] for k in (*META, 'case_sha256', 'config', 'profile',
+    data = {k: result[k] for k in (*META, 'case_sha256', 'config', 'profile',
                                    'clock', 'clock_rule', 'semantics', 'requested_backend', 'fallback',
                                    'receipt_format', 'servefold_version', 'binary_sha256') if k in result}
+    data["scheduler_target"] = scheduler_target(result)
+    return data
 
 
 class _Comparison:
@@ -117,6 +131,8 @@ class _Comparison:
                          'step_pairs': 0, 'request_pairs': 0,
                          'physical_page_ids': 'not_observed'}
         self.identity = {'left': _metadata(left), 'right': _metadata(right)}
+        targets = [self.identity[side]['scheduler_target'] for side in ('left', 'right')]
+        self.identity['target_changed'] = targets[0] != targets[1] if None not in targets else None
         self.metrics = {}
         self.coverage['fallback'] = {}
         self.coverage['acceleration'] = {}

@@ -3,6 +3,8 @@ from importlib.metadata import PackageNotFoundError
 from time import perf_counter_ns
 
 from ..api import fingerprint
+from ..fast import TARGETS
+from ..release import ReleaseUnavailable
 from .workloads import pressure
 
 __all__ = ["scan", "pressure"]
@@ -11,8 +13,14 @@ __all__ = ["scan", "pressure"]
 def _native_missing(exc):
     # The engine reports missing source before it imports the CPU packages.
     # Broken binaries and missing internal submodules must still fail.
+    if isinstance(exc, ReleaseUnavailable):
+        return True
     if isinstance(exc, (ModuleNotFoundError, PackageNotFoundError)):
         return exc.name in ("vllm", "torch", "triton")
+    if isinstance(exc, NotImplementedError):
+        return str(exc).startswith(("install vllm ", "expected vllm ", "expected PR 61506 at ",
+                                    "expected CPU dependencies ", "release requires CPU-only ",
+                                    "PR adapter requires CPU-only "))
     return str(exc) == "put the pinned vLLM PR source on PYTHONPATH before the CPU wheel"
 
 
@@ -53,6 +61,21 @@ def _choices(spec):
     return choices
 
 
+def _target(result):
+    """Fast's version names the simulator. Native versions identify the scheduler."""
+    if result["backend"] == "fast":
+        return result["fast_runtime"]["target"]
+    version = result["version"]
+    if result["backend"] == "release":
+        if "release_runtime" in result and result["release_runtime"]["versions"]["vllm"] != version:
+            raise RuntimeError("release wheel and receipt version differ")
+        return version.removesuffix("+cpu")
+    if "native_runtime" in result and result["native_runtime"]["commit"] != version:
+        raise RuntimeError("PR source and receipt version differ")
+    from ..native.contract import MANIFESTS
+    return version[:8] if version in MANIFESTS else version
+
+
 def _score(case, result, slo):
     rows = {r["id"]: r for r in result["rows"]}
     if len(rows) != len(result["rows"]) or rows.keys() != {r["id"] for r in case["requests"]}:
@@ -76,8 +99,8 @@ def _score(case, result, slo):
     late = "workflow_ns" in slo and workflow > slo["workflow_ns"]
     evidence = {k: result[k] for k in ("case_sha256", "backend", "version", "requested_backend",
                                       "invocation", "audit", "counters", "fallback", "acceleration",
-                                      "summary") if k in result}
-    return dict(**evidence, eligible=not misses and not late, missed_requests=misses,
+                                      "summary", "effective_config", "local_prefill_interval") if k in result}
+    return dict(**evidence, target=_target(result), eligible=not misses and not late, missed_requests=misses,
                 workflow_ns=workflow, missed_workflow=late, rows=metrics)
 
 
@@ -136,11 +159,15 @@ def _offsets(case, frozen):
                 on_time=values.count(0), offsets=offsets)
 
 
-def scan(spec, execute):
-    """Run every closed-loop choice. Frozen arrivals are diagnostics only."""
+def scan(spec, execute, *, fast_target="a772dcc2", on_receipt=None):
+    """Rank closed-loop choices on one scheduler revision. Frozen arrivals are diagnostics only."""
     start = perf_counter_ns()
     choices = _choices(spec)
     backend = spec.get("backend", "fast")
+    target = fast_target if backend == "fast" else None
+    if backend == "fast" and target not in TARGETS:
+        raise ValueError(f"Fast target must be one of {TARGETS}")
+    verifier = "release" if target in ("0.30.0", "0.31.0") else "native"
     audit = spec.get("audit", True)
     verify = spec.get("verify", "all")
     anchor = spec.get("frozen_from")
@@ -152,30 +179,44 @@ def scan(spec, execute):
     native_unavailable = None
 
     def measure(name, job, method, field):
-        nonlocal native_unavailable
+        nonlocal native_unavailable, target
         if method != "fast" and native_unavailable:
             candidates[name][field] = dict(unavailable=native_unavailable, skipped=True)
             return None
         tick = perf_counter_ns()
         try:
             result = execute(job, method, audit)
-        except ImportError as exc:
-            if method == "fast" or not _native_missing(exc):
+        except (ImportError, NotImplementedError) as exc:
+            if method != "fast" and _native_missing(exc):
+                native_unavailable = f"{type(exc).__name__}: {exc}"
+                candidates[name][field] = dict(unavailable=native_unavailable)
+            elif isinstance(exc, NotImplementedError):
+                candidates[name][field] = dict(unsupported=str(exc))
+            else:
                 raise
-            native_unavailable = f"{type(exc).__name__}: {exc}"
-            candidates[name][field] = dict(unavailable=native_unavailable)
-            result = None
-        except NotImplementedError as exc:
-            candidates[name][field] = dict(unsupported=str(exc))
             result = None
         calls.append(dict(name=name, kind=field, backend=method, wall_ns=perf_counter_ns()-tick))
         if result is not None:
-            candidates[name][field] = _score(job, result, slo)
+            if on_receipt is not None:
+                on_receipt(job, method, result)
+            score = candidates[name][field] = _score(job, result, slo)
+            if target is None:
+                # Native-only scans follow the installed PR, independently of Fast.
+                target = score["target"]
+            expected = {"fast": "fast", "native": "pr:native", "release": "release"}.get(method)
+            if score["target"] != target or (expected and score["backend"] != expected):
+                reason = (f"expected {expected or method} at {target}, "
+                          f"observed {score['backend']} at {score['target']}")
+                if field != "native":
+                    raise RuntimeError(reason)
+                native_unavailable = reason
+                score.update(unavailable=reason, target_mismatch=True, observed_eligible=score.pop("eligible"))
+                return None
         return result
 
     def confirm(name, job, screen):
         from ..diff import compare
-        native = measure(name, job, "native", "native")
+        native = measure(name, job, verifier, "native")
         if native is not None and screen is not None:
             c = candidates[name]
             c["comparison"] = compare(native, screen, level="audit" if audit else "light",
@@ -216,6 +257,19 @@ def scan(spec, execute):
 
     if verify == "winner" and nominee is not None and "native" not in candidates[nominee]:
         confirm(nominee, dict(case, config=choices[nominee]), winner_receipt)
+    for c in candidates.values():
+        native = c.get("native")
+        if native is None:
+            c["verification"] = dict(status="not_requested" if verify == "none" else "not_selected",
+                                     source=None)
+            continue
+        state = next((k for k in ("target_mismatch", "unavailable", "unsupported") if k in native), "matched")
+        source = None
+        if "target" in native:
+            source = "screen" if backend == "native" else verifier
+            if "reused_from" in native:
+                source = "fallback"
+        c["verification"] = dict(status=state, source=source)
     chosen = _pick(candidates, "native")
     complete = all("eligible" in c.get("native", {}) for c in candidates.values())
     if complete:
@@ -227,10 +281,14 @@ def scan(spec, execute):
     else:
         status = "unverified"
     screened = all("eligible" in c["screen"] for c in candidates.values())
+    spec_sha = fingerprint(spec)
+    scan_sha = fingerprint(dict(spec_sha256=spec_sha, target=target, verification_backend=verifier))
     report = dict(status=status, nomination=nominee, recommendation=chosen, native_complete=complete,
                   screen_complete=screened, native_unavailable=native_unavailable,
                   backend=backend, verify=verify, audit=audit, slo=slo,
-                  input_sha256=fingerprint(case), spec_sha256=fingerprint(spec),
+                  fast_target=fast_target if backend == "fast" else None, target=target,
+                  verification_backend=verifier, input_sha256=fingerprint(case),
+                  spec_sha256=spec_sha, scan_sha256=scan_sha,
                   choices=list(choices), calls=calls, candidates=candidates, native_fallbacks=native_fallbacks,
                   rank=["pages", "budget", "max_seqs", "workflow_ns", "declaration_order"])
     if anchor is not None:

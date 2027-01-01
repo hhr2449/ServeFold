@@ -8,9 +8,15 @@ import sys
 __all__ = ["run", "Session"]
 
 
-def _launch():
+class ReleaseUnavailable(ImportError):
+    """The selected interpreter or a required top-level package is absent."""
+
+
+def _launch(version):
     env = os.environ.copy()
     env.pop("PYTHONHOME", None)
+    if version is not None:
+        env["SF29_RELEASE_VERSION"] = version
     env.update(PYTHONPATH=str(Path(__file__).resolve().parents[2]),
                PYTHONHASHSEED="510", HF_HUB_OFFLINE="1", DO_NOT_TRACK="1",
                VLLM_NO_USAGE_STATS="1", VLLM_TARGET_DEVICE="cpu", CUDA_VISIBLE_DEVICES="",
@@ -19,13 +25,17 @@ def _launch():
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                RAYON_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
     python = env.get("SF29_RELEASE_PYTHON") or sys.executable
-    return subprocess.Popen([python, "-BsPu", "-m", "sf29.release._child"],
-                            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        return subprocess.Popen([python, "-BsPu", "-m", "sf29.release._child"],
+                                env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    except FileNotFoundError as exc:
+        raise ReleaseUnavailable(f"SF29_RELEASE_PYTHON not found: {python}") from exc
 
 
 class Session:
     """Sequential calls in one worker. Every replay starts with a cold scheduler."""
-    def __init__(self):
+    def __init__(self, *, version=None):
+        self.version = version
         self._child = None
 
     def __enter__(self):
@@ -51,7 +61,7 @@ class Session:
         request = json.dumps([case, audit, fold, per_step], allow_nan=False,
                              separators=(",", ":")).encode()
         if self._child is None:
-            self._child = _launch()
+            self._child = _launch(self.version)
         child = self._child
         child.stdin.write(request + b"\n")
         child.stdin.flush()
@@ -62,7 +72,8 @@ class Session:
         reply = json.loads(line)
         if "error" in reply:
             self.close()
-            kind = {"ValueError": ValueError, "NotImplementedError": NotImplementedError}
+            kind = {"ValueError": ValueError, "NotImplementedError": NotImplementedError,
+                    "ReleaseUnavailable": ReleaseUnavailable}
             raise kind[reply["error"]](reply["message"])
         return reply["result"]
 

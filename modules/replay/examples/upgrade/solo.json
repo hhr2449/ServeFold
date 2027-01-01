@@ -1,0 +1,40 @@
+{
+  "name": "Solo prefill cap",
+  "config": {
+    "page_size": 32,
+    "pages": 8,
+    "max_seqs": 2,
+    "budget": 64,
+    "apc": true,
+    "full_isl": true,
+    "policy": "fcfs",
+    "long_prefill_token_threshold": 4
+  },
+  "clock": {
+    "kind": "step",
+    "step_ns": 5000000
+  },
+  "requests": [
+    {
+      "id": "first",
+      "arrival_ns": 0,
+      "prompt_ids": [
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52
+      ],
+      "output_ids": [
+        53
+      ]
+    }
+  ]
+}

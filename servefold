@@ -8,24 +8,56 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent/'python'))
 from version20 import VERSION
-import flow
-import cluster
-import tier
-import pd
-from engine import MODES
-from workload import POLICIES, integer_ns
 
 
 def limits(a):
     if a.action not in ('ask', 'pick', 'judge'):
         return None
     key = 'finish_ns' if a.finish_s is not None else 'drain_ns'
+    from workload import integer_ns
     x = integer_ns(a.ttft_ms,6)
     y = integer_ns(a.finish_s if a.finish_s is not None else a.drain_s,9)
     return x, key, y
 
 
 PLATFORM = {
+    'guide23': ('guide23','start here: pick a workflow or copy an editable CSV and plan'),
+    'tree-workflow23': ('tree_workflow23','map one packed sample to J1 and replay its dependent groups after a reroute'),
+    'workflow23': ('workflow23','compare replica pools from grouped lengths and public traces'),
+    'check-tree23': ('check_tree23','audit delayed or premature child dispatches in an existing replay'),
+    'recover-tree23': ('recover_tree23','rerank recorded KVT1 interventions after correcting changed release orders'),
+    'slo-tree23': ('slo_tree23','compare the best reroute with a frozen replay under joint deadlines'),
+    'cohort23': ('polaris23','lock a choice on early POLARIS steps and audit later steps'),
+    'experiment': ('experiment23','lock, evaluate and replay a J1 policy with a single intervention'),
+    'inspect24': ('inspect24','trace a request or verify a live24 result'),
+    'range24': ('range24','estimate empirical component intervals from observed samples'),
+    'probe24': ('probe24','choose an informative measurement under a time budget'),
+    'bridge24': ('bridge24','compare timing decompositions with the same isolated price'),
+    'prepared24': ('prepared24','compare schedules for two prepared packets and one local request'),
+    'device24': ('device24','check measurement coverage or quote a measured serving component'),
+    'study24': ('study24','choose a live deployment and replay one arm with full diagnostics'),
+    'batch24': ('entry24','compare multiple live24 candidates from one plan'),
+    'live24': ('entry24','run a completion-driven workflow with P, KV transport and D'),
+    'j1': ('j1_23','run one completion-aware replica pool with optional KV migration'),
+    'j2': ('j2_23','run disaggregated service with communication contention'),
+    'prepare23': ('prepare23','freeze cold windows, original identities and shared-page paths'),
+    'overlap23': ('overlap23','measure the union and overlap of host transfer and decoder intervals'),
+    'fitclock23': ('fitclock23','rebuild the two-replica price table from recorded development batches'),
+    'budget23': ('budget23','decide whether to check a second recommendation and audit its cost'),
+    'limits23': ('limits23','bound joint passes for a verified cold study at fixed page and step budgets'),
+    'frontier23': ('frontier23','recover minimum GPU counts across integer mean first-token limits from a sweep'),
+    'sweep23': ('sweep23','search static round-robin pools under mean first-token and throughput limits'),
+    'select23': ('select23','find all cheapest transfer thresholds under joint deadlines and a GPU budget'),
+    'align23': ('align23','replay measured edges and locate the first different scheduling action'),
+    'diagnose23': ('diagnose23','inspect one original request across frozen transfer and routing controls'),
+    'paired23': ('paired23','rebuild sealed J1 proposals before scoring real paired outcomes'),
+    'review23': ('review23','reconstruct a five-window dual-GPU holdout from measured outcomes'),
+    'explain23': ('explain23','separate link and routing effects with two retrospective controls'),
+    'transfer-grid23': ('transfer_grid23','search transfer cutoffs with exact interval reuse'),
+    'queue23': ('queue23','compare a serial decoder serving two KV packets and a local request'),
+    'risk23': ('risk23','check a serial queue decision under paired stage residuals'),
+    'device-quote': ('device23','price a supported KV transfer on a specific calibrated stack'),
+    'audit23': ('audit23','audit measured candidates, coverage and deadline failures'),
     'lead': ('lead22','compare paired and sequential generation with two response limits'),
     'restart': ('sarathi22','replay preemption with the original or remaining output limit'),
     'action': ('action22','advise on a visible routing decision with a local cost model'),
@@ -69,9 +101,39 @@ PLATFORM = {
 
 
 def main():
+    if sys.argv[1:2] == ['--version']:
+        print('ServeFold ' + VERSION)
+        return
+    if len(sys.argv) == 1 or sys.argv[1] in ('-h', '--help', 'audit', 'catalog', 'doctor', 'example'):
+        from portal31 import dispatch
+        raise SystemExit(dispatch(sys.argv[1:], PLATFORM))
     if len(sys.argv)>1 and sys.argv[1] in PLATFORM:
         from importlib import import_module
         module = import_module(PLATFORM[sys.argv[1]][0])
+        if sys.argv[1] in ('j1','j2','live24','batch24'):
+            p = argparse.ArgumentParser(prog='servefold '+sys.argv[1], description=module.__doc__, allow_abbrev=False)
+            p.add_argument('--config',required=True,type=Path)
+            p.add_argument('--out',required=True,type=Path)
+            if sys.argv[1] in ('live24','batch24'):
+                p.add_argument('--implementation', choices=('plain','fast'), default='plain',
+                               help='standard implementation or optimized output and cache bookkeeping')
+            a = p.parse_args(sys.argv[2:])
+            try:
+                options = {'implementation': a.implementation} if sys.argv[1] in ('live24','batch24') else {}
+                execute = module.batch if sys.argv[1]=='batch24' else module.run
+                summary = execute(a.config, a.out, **options)
+                print(json.dumps(summary))
+                if sys.argv[1]=='batch24' and summary["status"]=="partial":
+                    raise SystemExit("servefold batch24: partial results. Check failed arms in summary.json.")
+            except (KeyError,ValueError,RuntimeError,OSError) as exc:
+                p.error(f'missing or invalid field {exc}' if isinstance(exc, KeyError) else str(exc))
+            return
+        if sys.argv[1].endswith('23') or sys.argv[1] in ('device-quote','device24','inspect24','prepared24','bridge24','probe24','range24','study24'):
+            try:
+                return module.cli(sys.argv[2:])
+            except (ValueError, OSError, RuntimeError, KeyError) as exc:
+                detail = f"missing or invalid field {exc}" if isinstance(exc, KeyError) else str(exc)
+                raise SystemExit(f"servefold {sys.argv[1]}: {detail}") from exc
         return (module.replay_cli if sys.argv[1] == 'replay' else module.cli)(sys.argv[2:])
     if sys.argv[1:2] == ['demo']:
         from servefold import demo
@@ -86,10 +148,18 @@ def main():
             (sys.argv[1]=='search' and any(x.split('=')[0]=='--config' for x in sys.argv[2:]))):
         from api18 import cli
         return cli(sys.argv[1], sys.argv[2:])
-    p = argparse.ArgumentParser(description=__doc__)
+    import flow
+    import cluster
+    import tier
+    import pd
+    from engine import MODES
+    from workload import POLICIES
+    p = argparse.ArgumentParser(description=__doc__+' Use live24 for joint P and D execution. Run guide23 for installed examples.')
     p.add_argument('--version', action='version', version='ServeFold '+VERSION)
     sub = p.add_subparsers(dest='action', required=True)
     sub.add_parser('demo', help='run the bundled shared-prefix workload')
+    for name in ('audit', 'catalog', 'doctor', 'example'):
+        sub.add_parser(name)
     for name, (_, help_text) in PLATFORM.items():
         sub.add_parser(name, help=help_text)
     sub.add_parser('simulate', help='run a cluster or PD JSON configuration')

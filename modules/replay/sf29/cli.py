@@ -14,6 +14,9 @@ def arguments():
     parser.add_argument("--version", action="version", version=__version__)
     subs = parser.add_subparsers(dest="cmd", required=True)
     subs.add_parser("doctor", help="inspect native source pins and Fast runtime without starting an engine")
+    subs.add_parser("history", help="reprice trusted full audits and locate a changed submission")
+    subs.add_parser("upgrade", help="compare two scheduler targets and identify the first changed request")
+    subs.add_parser("bridge", help="convert a compatible workload between replay and dynamic service formats")
     for command, helptext in (
         ("run", "one backend and one input"),
         ("qwen", "convert a local Qwen JSONL window to a scripted case"),
@@ -54,6 +57,8 @@ def arguments():
         if command in ("compare", "corpus"):
             p.add_argument("--backends", nargs="+", choices=BACKENDS, default=["native","hybrid","fast"])
         if command == "scan":
+            p.add_argument("--verify", choices=("none", "winner", "all"),
+                           help="override the plan's reference policy; none requires no vLLM for Fast")
             p.add_argument("--receipts", action="store_true", help="archive each run next to the decision")
         if command == "reduce":
             p.add_argument("--baseline", type=Path, help="reuse the original pair from a compare report")
@@ -67,7 +72,9 @@ def read(path):
 
 
 def brief(receipt):
-    return {k:receipt[k] for k in ("requested_backend","backend","summary","counters","invocation")}
+    from .diff.report import scheduler_target
+    return dict(target=scheduler_target(receipt), version=receipt["version"],
+                **{k:receipt[k] for k in ("requested_backend","backend","summary","counters","invocation")})
 
 
 def write_line(file, obj):
@@ -150,31 +157,43 @@ def execute(args):
                 for name, receipt in zip((a,b), baseline):
                     if receipt.get("requested_backend") != name or receipt.get("case_sha256") != digest:
                         raise ValueError("baseline path or input mismatch")
+                    if name == "fast" and receipt.get("fast_runtime", {}).get("target") != args.fast_target:
+                        raise ValueError("baseline Fast target does not match --fast-target")
             out = reduce_case(data, pair, max_trials=args.max_trials, level=level, baseline=baseline)
             return out, dict(backends=[a,b],trials=out["trials"]), True
+        if args.verify:
+            data = dict(data, verify=args.verify)
         if args.receipts:
             from .api import encoded
-            from .study import scan
+            # The runner selects the matching reference before invoking the recorder.
             folder = args.out.with_name(args.out.name + ".runs")
             folder.mkdir()
             index = []
-            def record(job, method, audit):
-                receipt = engine.run(job, method, audit)
+            def record(job, method, receipt):
                 stem = folder / str(len(index)+1)
                 stem.with_suffix(".input.json").write_bytes(encoded(job))
                 path = stem.with_suffix(".json")
                 path.write_bytes(encoded(receipt))
                 index.append(dict(path=path.relative_to(args.out.parent).as_posix(), method=method,
                                   case_sha256=receipt["case_sha256"]))
-                return receipt
-            result = scan(data, record)
+            result = engine.scan(data, on_receipt=record)
             result["receipts"] = index
         else:
             result = engine.scan(data)
-        return result, {k:result[k] for k in ("status","nomination","recommendation") if k in result}, True
+        return result, {k:result[k] for k in ("status","nomination","recommendation","target",
+                                              "verification_backend","native_unavailable") if k in result}, True
 
 
 def main():
+    if sys.argv[1:2] == ["history"]:
+        from . import history
+        return history.main(sys.argv[2:])
+    if sys.argv[1:2] == ["upgrade"]:
+        from . import upgrade
+        return upgrade.main(sys.argv[2:])
+    if sys.argv[1:2] == ["bridge"]:
+        from . import bridge
+        return bridge.main(sys.argv[2:])
     args = arguments()
     if args.cmd == "doctor":
         from .doctor import inspect_environment

@@ -73,9 +73,12 @@ class Runner:
         try:
             self._close_native()
         finally:
-            if self._release is not None:
-                release, self._release = self._release, None
-                release.close()
+            self._close_release()
+
+    def _close_release(self):
+        if self._release is not None:
+            release, self._release = self._release, None
+            release.close()
 
     def _close_native(self):
         if self._session is not None:
@@ -98,6 +101,9 @@ class Runner:
 
     def run(self, case, backend="native", audit=False):
         """Return a complete JSON receipt. No backend substitution in this dispatcher."""
+        return self._run(case, backend, audit)
+
+    def _run(self, case, backend, audit, *, release_version=None):
         if backend not in BACKENDS:
             raise ValueError(f"unknown backend {backend!r}")
         tick, cpu = perf_counter_ns(), process_time_ns()
@@ -105,8 +111,10 @@ class Runner:
         opened = False
         if backend in ("release", "release-depth", "release-step"):
             from .release import Session
+            if self._release is not None and self._release.version != release_version:
+                self._close_release()
             if self._release is None:
-                self._release = Session()
+                self._release = Session(version=release_version)
                 opened = True
             result = self._release.run(case, audit, fold=backend != "release", per_step=backend == "release-step")
         elif backend == "fast":
@@ -191,9 +199,18 @@ class Runner:
                                       case=case, level=level)
         return report
 
-    def scan(self, spec):
+    def scan(self, spec, *, on_receipt=None):
+        """Screen choices and optionally archive each successful (case, backend, receipt)."""
         from .study import scan as optimize
-        return optimize(spec, self.run)
+
+        def execute(case, method, audit):
+            # Only the scan's reference is bound to Fast. Independent run/compare
+            # calls still select their wheel through SF29_RELEASE_VERSION.
+            if method == "release":
+                return self._run(case, method, audit, release_version=self.fast_target + "+cpu")
+            return self.run(case, method, audit)
+
+        return optimize(spec, execute, fast_target=self.fast_target, on_receipt=on_receipt)
 
 
 def run(case, backend="native", audit=False, *, fast_target="a772dcc2"):

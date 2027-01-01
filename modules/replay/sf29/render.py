@@ -83,6 +83,8 @@ def runs(results):
 
 def decision(r):
     head = '<p>状态　<strong>'+text(r['status'])+'</strong>　初筛　'+text(r['nomination'])+'　原生复核推荐　'+text(r['recommendation'])+'</p>'
+    if "target" in r:
+        head += '<p>目标版本　'+text(r['target'])+'　裁决后端　'+text(r.get('verification_backend'))+'</p>'
     def outcome(z):
         if z is None:return '未复核'
         if 'unsupported' in z:return z['unsupported']
