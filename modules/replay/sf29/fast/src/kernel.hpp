@@ -372,10 +372,11 @@ struct Conf {
  int lanes=4;
  bool fixed=false;
  bool by_priority=false;
- static constexpr array<const char*,3> revisions{"a772dcc2","e14cdc39","0.31.0"};
+ static constexpr array<const char*,4> revisions{"a772dcc2","e14cdc39","0.31.0","0.30.0"};
  int revision=0;
  i64 interval=1;
  i64 local_interval()const{return revision==0?interval:1;}
+ bool single_prefill_exempt()const{return revision!=3;}
  const vector<int>* priority=nullptr;
  i64 cutoff=INT64_MAX,timeout=INT64_MAX;
  enum Registration { Immediate, DAG, Online, Depth } registration=Immediate;

@@ -558,9 +558,9 @@ struct Engine {
   const bool defer=!capacity_bound&&within_interval(executed()+1)&&
    any_of(live.begin(),live.end(),[this](int j){return !qs[j].prefill_chunk;});
   bool carried_prefill=false;
-  // The synchronous PR computes this once before scheduling. A lone
-  // eligible request can use the entire budget, even on a resumed chunk.
-  const int chunk=live.size()+wait.size()>1?cfg.chunk:INT_MAX;
+  // 0.30 caps both admission and continued work even when alone.
+  // Later revisions decide the exemption once at the start of the pass.
+  const int chunk=cfg.single_prefill_exempt()&&live.size()+wait.size()==1?INT_MAX:cfg.chunk;
   if constexpr(Group)if(front.n){
    reserve_front(preempted,pure);
    s=front.n;room-=s;dt+=40001LL*s+front.sum;

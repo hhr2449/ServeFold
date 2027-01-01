@@ -38,7 +38,7 @@ def arguments():
             p.add_argument("--count", type=int, required=True)
             p.add_argument("--settings", type=Path, help="copy config and clock from an existing case")
         if command in ("run", "batch", "compare", "corpus", "reduce", "scan"):
-            p.add_argument("--fast-target", choices=("a772dcc2", "e14cdc39", "0.31.0"),
+            p.add_argument("--fast-target", choices=("a772dcc2", "e14cdc39", "0.31.0", "0.30.0"),
                            default="a772dcc2", help="single-instance scheduler semantics for Fast")
         if command in ("run","batch"):
             p.add_argument("--backend", choices=BACKENDS, default="native")

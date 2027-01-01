@@ -125,13 +125,13 @@ class _Comparison:
             reason = data.get('fallback') or info.get('fallback')
             requested = data.get('requested_backend') or info.get('requested')
             effective = info.get('effective') or data.get('backend')
-            if reason or (requested in ('page','depth','carry','hybrid')
-                          and effective in ('native','pr:native')):
+            if reason or (requested in ('page','depth','carry','hybrid','release-depth','release-step')
+                          and effective in ('native','pr:native','release')):
                 self.coverage['fallback'][side] = dict(
                     requested=requested, effective=effective,
                     reason=reason or 'requested acceleration ran native')
                 self.missing.append(f'{side}.fallback: requested path was not executed')
-            if info or requested in ('page','depth','carry','hybrid') or reason:
+            if info or requested in ('page','depth','carry','hybrid','release-depth','release-step') or reason:
                 folded = data.get('counters', {}).get('covered_steps')
                 state = ('fallback' if side in self.coverage['fallback'] else
                          'unknown' if folded is None else 'covered' if folded else 'zero_coverage')

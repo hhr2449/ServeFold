@@ -6,7 +6,7 @@ from time import perf_counter_ns, process_time_ns
 
 from . import __version__
 
-BACKENDS = ("native", "hybrid", "fast", "page", "depth", "carry", "release")
+BACKENDS = ("native", "hybrid", "fast", "page", "depth", "carry", "release", "release-depth", "release-step")
 
 
 def encoded(data):
@@ -103,12 +103,12 @@ class Runner:
         tick, cpu = perf_counter_ns(), process_time_ns()
         case_sha = fingerprint(case)
         opened = False
-        if backend == "release":
+        if backend in ("release", "release-depth", "release-step"):
             from .release import Session
             if self._release is None:
                 self._release = Session()
                 opened = True
-            result = self._release.run(case, audit)
+            result = self._release.run(case, audit, fold=backend != "release", per_step=backend == "release-step")
         elif backend == "fast":
             from .fast import run as execute
             result = execute(case, audit, target=self.fast_target)

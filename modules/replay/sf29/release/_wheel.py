@@ -191,7 +191,7 @@ class Engine:
             self.llm.engine_core.shutdown()
             self.llm = None
 
-    def run(self, case, audit):
+    def run(self, case, audit, *, fold=False, per_step=False):
         graph = validate(case)
         cfg = config_for(case["config"])
         if cfg["page_size"] not in (32, 64):
@@ -216,10 +216,13 @@ class Engine:
         runtime = _runtime(core, cfg)
         runtime.update(reused_engine=reuse, cold_scheduler=True, profile=spec,
                        init_ns=perf_counter_ns()-start)
-        result = replay(self.llm, core, graph, spec, audit)
+        result = replay(self.llm, core, graph, spec, audit, fold=fold,
+                        per_step=per_step, version=VERSION)
         if not V030 and core.scheduler.deferred_waiting:
             raise RuntimeError("release deferred requests not drained")
-        result.update(backend="release", version=VERSION, release_runtime=runtime,
-                      effective_config=runtime["config"].copy(), fallback=None,
+        result.update(backend="release-step" if per_step else "release-depth" if fold else "release",
+                      version=VERSION, release_runtime=runtime,
+                      effective_config=runtime["config"].copy(),
+                      fallback="no eligible decode span" if fold and not result["spans"] else None,
                       local_prefill_interval=runtime["local_prefill_interval"])
         return result

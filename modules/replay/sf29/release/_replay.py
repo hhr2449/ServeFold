@@ -1,4 +1,5 @@
 """Drive the wheel's synchronous frontend. The integer clock is external to vLLM."""
+from collections import Counter
 from contextlib import ExitStack
 from heapq import heapify, heappop, heappush
 from time import perf_counter_ns, process_time_ns
@@ -8,8 +9,15 @@ from ..native.pricing import Clock
 
 
 class Driver:
-    def __init__(self, scheduler, graph, spec, audit):
+    def __init__(self, scheduler, graph, spec, audit, *, fold, per_step, version):
         self.s = scheduler
+        self.version = version
+        self.fold = fold
+        self.per_step = per_step
+        self.spans = []
+        self.reasons = Counter()
+        self.covered = self.executions = 0
+        self.span_allocations = None
         self.graph = graph
         self.fee = Clock(spec)
         self.record_shape = spec["kind"] == "linear"
@@ -30,6 +38,18 @@ class Driver:
 
     def observe(self, hooks, llm):
         """Read actual allocations and victim order. Never change a scheduling decision."""
+        deliver = llm.output_processor.process_outputs
+
+        def delivered(*args, **kw):
+            answer = deliver(*args, **kw)
+            self.deliveries += 1
+            return answer
+
+        hooks.callback(setattr, llm.output_processor, "process_outputs", deliver)
+        llm.output_processor.process_outputs = delivered
+        if not self.audit:
+            return
+
         m = self.s.kv_cache_manager
         pool = self.pool
         alloc = pool.get_new_blocks
@@ -38,7 +58,6 @@ class Driver:
         preempt = self.s._preempt_request
         schedule = self.s.schedule
         update = self.s.update_from_output
-        deliver = llm.output_processor.process_outputs
 
         def scheduled(throttle_prefills):
             if throttle_prefills:
@@ -51,14 +70,11 @@ class Driver:
             self.updates += 1
             return answer
 
-        def delivered(*args, **kw):
-            answer = deliver(*args, **kw)
-            self.deliveries += 1
-            return answer
-
         def blocks(*args, **kw):
             answer = alloc(*args, **kw)
             self.allocated += len(answer)
+            if self.span_allocations is not None:
+                self.span_allocations[self.s.current_step] += len(answer)
             return answer
 
         def computed(*args, **kw):
@@ -98,7 +114,6 @@ class Driver:
                                     (m, "allocate_slots", slots),
                                     (self.s, "schedule", scheduled),
                                     (self.s, "update_from_output", updated),
-                                    (llm.output_processor, "process_outputs", delivered),
                                     (self.s, "_preempt_request", victim)):
             hooks.callback(setattr, obj, name, getattr(obj, name))
             setattr(obj, name, callback)
@@ -110,6 +125,7 @@ class Driver:
         if not grants and not plan.preempted_req_ids:
             raise RuntimeError("no progress in release scheduler")
         self.calls += 1
+        self.executions += 1
         result, order = [], []
         pre = dec = kv = 0
         for rid, count in grants.items():
@@ -162,10 +178,107 @@ class Driver:
         self.now = end
         return result
 
+    def reject(self, reason):
+        self.reasons[reason] += 1
+        return False
+
+    def _deliver(self, rids, outputs, times):
+        delivered = self.processor.process_outputs(outputs)
+        if delivered.reqs_to_abort:
+            raise RuntimeError("unexpected abort within decode span")
+        for rid, chunk in zip(rids, delivered.request_outputs, strict=True):
+            i = self.index[rid]
+            row = self.rows[i]
+            ids = chunk.outputs[0].token_ids
+            if chunk.finished or int(chunk.request_id) != i or len(ids) != len(times):
+                raise RuntimeError("release frontend did not deliver the expected decode tokens")
+            row["output_ids"].extend(ids)
+            row["token_ns"].extend(times)
+            if self.audit:
+                row["computed_tokens"] += len(times)
+
+    def record_span(self, rids, n, past, pages):
+        """Deliver a live, non-finishing decode span through the real frontend."""
+        from vllm.v1.engine import EngineCoreOutput
+        start = self.calls + 1
+        width = len(rids)
+        if (n <= 0 or not width or self.s.current_step != self.calls+n
+                or list(rids) != [r.request_id for r in self.s.running]
+                or sum(r.num_computed_tokens for r in self.s.running) != past+n*width):
+            raise RuntimeError("release span differs from the running scheduler")
+        outputs, members = [], []
+        for rid in rids:
+            i = self.index[rid]
+            row = self.rows[i]
+            first = len(row["output_ids"])
+            req = self.s.requests[rid]
+            if (req.num_output_tokens != first+n or req.num_tokens != req.num_computed_tokens+1
+                    or first+n >= len(self.graph.rows[i]["output_ids"])):
+                raise RuntimeError("release span crossed a decode or finish boundary")
+            if not self.per_step:
+                outputs.append(EngineCoreOutput(request_id=rid, new_token_ids=req.output_token_ids[first:]))
+            members.append(row["id"])
+
+        # Charge every covered step. Decode KV is measured after its grant.
+        cost = self.fee.device_ns(0, width, past+width)
+        slope = width*self.fee.dk
+        if self.per_step:
+            # Same live scheduler span, one real frontend batch per logical round.
+            end = self.now
+            times = []
+            for j in range(1, n+1):
+                if self.until_ns is not None and end >= self.until_ns:
+                    raise RuntimeError("release span crossed a pending arrival")
+                outputs = []
+                for rid in rids:
+                    i = self.index[rid]
+                    pos = len(self.rows[i]["output_ids"])
+                    token = self.s.requests[rid].output_token_ids[pos]
+                    if token != self.graph.rows[i]["output_ids"][pos]:
+                        raise RuntimeError("release decode token differs from script")
+                    outputs.append(EngineCoreOutput(request_id=rid, new_token_ids=[token]))
+                fee = cost if j == 1 else self.fee.device_ns(0, width, past+j*width)
+                end = in_range(end+fee)
+                self._deliver(rids, outputs, (end,))
+                times.append(end)
+        else:
+            times = [self.now+j*cost+j*(j-1)//2*slope for j in range(1, n+1)]
+            end = in_range(times[-1])
+            if self.until_ns is not None and n > 1 and times[-2] >= self.until_ns:
+                raise RuntimeError("release span crossed a pending arrival")
+            self._deliver(rids, outputs, times)
+
+        if self.audit:
+            free = self.span_free
+            if self.victims or self.allocated-self.before_alloc != pages:
+                raise RuntimeError("unexpected preemption or page count in release span")
+            for j, stamp in enumerate(times):
+                opened = self.span_allocations.pop(start+j, 0)
+                free -= opened
+                step = dict(step=start+j, start_ns=times[j-1] if j else self.now,
+                            end_ns=stamp, grants=[[key, 1] for key in members],
+                            victims=[], new_blocks=opened, free_after_alloc=free,
+                            free_after_finish=free)
+                if self.record_shape:
+                    step["price_shape"] = [0, width, past+(j+1)*width]
+                self.steps.append(step)
+            if self.span_allocations or self.pool.get_num_free_blocks() != free:
+                raise RuntimeError("release span free-page mismatch")
+            self.reservations.clear()
+        self.spans.append(dict(start=start, length=n, members=members, pages=pages,
+                               start_ns=self.now, end_ns=end, first_cost_ns=cost,
+                               slope_ns=slope, start_kv=past+width, postprocess=n if self.per_step else 1))
+        self.now = end
+        self.calls += n
+        self.covered += n
+
     def drive(self, llm):
         from vllm.sampling_params import SamplingParams, RequestOutputKind
         from vllm.v1.request import Request
         graph = self.graph
+        if self.fold:
+            from ._fold import try_advance
+            self.processor = llm.output_processor
         pending = [(row["arrival_ns"], i) for i, row in enumerate(graph.rows) if not graph.parents[i]]
         heapify(pending)
         completed = {}
@@ -173,7 +286,9 @@ class Driver:
         while pending or llm.has_unfinished_requests():
             if not llm.has_unfinished_requests():
                 self.now = max(self.now, pending[0][0])
+            submitted = False
             while pending and pending[0][0] <= self.now:
+                submitted = True
                 at, i = heappop(pending)
                 source = graph.rows[i]
                 params = SamplingParams(max_tokens=len(source["output_ids"]), temperature=0.,
@@ -196,6 +311,20 @@ class Driver:
                     row.update(admission_hits=[], preemptions=0, computed_tokens=0)
             prev = self.calls
             self.before_alloc = self.allocated
+            if self.fold:
+                if submitted:
+                    self.reject("arrival")
+                else:
+                    self.until_ns = pending[0][0] if pending else None
+                    if self.audit:
+                        self.span_allocations = Counter()
+                        self.span_free = self.pool.get_num_free_blocks()
+                    advanced = try_advance(self, llm, self.until_ns)
+                    self.span_allocations = None
+                    if bool(advanced) != (self.calls > prev) or self.s.current_step != initial+self.calls:
+                        raise RuntimeError("release span return disagrees with scheduler progress")
+                    if advanced:
+                        continue
             chunks = llm.step()
             if self.calls != prev+1 or self.s.current_step != initial+self.calls:
                 raise RuntimeError("release frontend, scheduler and executor step counts differ")
@@ -228,29 +357,41 @@ class Driver:
         if (self.s.requests or self.s.get_request_counts() != (0, 0)
                 or self.pool.get_num_free_blocks() != len(self.pool.blocks)-1):
             raise RuntimeError("release scheduler failed to drain")
-        counts = dict(logical_steps=self.calls, schedule_calls=self.s.current_step-initial,
+        if self.executions+self.covered != self.calls:
+            raise RuntimeError("incomplete release logical step accounting")
+        counts = dict(logical_steps=self.calls, schedule_calls=self.executions,
                       empty_steps=self.empty_steps, external_charges=self.calls-self.empty_steps,
-                      schedule_source="scheduler.current_step", execute_model=self.calls)
-        result = dict(rows=self.rows, audit=self.audit, spans=[], counters=counts, cold_start=True,
+                      schedule_source="executor" if self.fold else "scheduler.current_step",
+                      execute_model=self.executions)
+        result = dict(rows=self.rows, audit=self.audit, spans=self.spans, counters=counts, cold_start=True,
                       queue_keys=self.request_keys)
+        span_deliveries = self.covered if self.per_step else len(self.spans)
+        if self.fold:
+            counts.update(covered_steps=self.covered, span_deliveries=span_deliveries)
+            result["reasons"] = dict(self.reasons)
+        if self.audit or self.per_step:
+            if self.deliveries != self.executions+span_deliveries:
+                raise RuntimeError("incomplete release frontend delivery trace")
+            counts["process_outputs"] = self.deliveries
         if self.audit:
-            if self.unthrottled != self.calls:
-                raise RuntimeError("incomplete release prefill throttle trace")
+            if (self.unthrottled != self.executions or self.updates != self.executions
+                    or len(self.steps) != self.calls):
+                raise RuntimeError("incomplete release schedule, delivery or logical trace")
             counts.update(unthrottled_steps=self.unthrottled,
                           new_blocks=self.allocated, get_computed_blocks=self.lookups,
-                          update_from_output=self.updates, process_outputs=self.deliveries,
+                          update_from_output=self.updates,
                           allocation_denials=self.rejections)
             result.update(steps=self.steps, withdrawals=self.withdrawals, resource_events=self.events)
         return result
 
 
-def replay(llm, core, graph, spec, audit):
+def replay(llm, core, graph, spec, audit, *, fold, per_step, version):
     start, cpu = perf_counter_ns(), process_time_ns()
-    driver = Driver(core.scheduler, graph, spec, audit)
+    driver = Driver(core.scheduler, graph, spec, audit, fold=fold, per_step=per_step, version=version)
     with ExitStack() as hooks:
         core.model_executor.driver = driver
         hooks.callback(setattr, core.model_executor, "driver", None)
-        if audit:
+        if audit or per_step:
             driver.observe(hooks, llm)
         result = driver.drive(llm)
     if not core.aborts_queue.empty():

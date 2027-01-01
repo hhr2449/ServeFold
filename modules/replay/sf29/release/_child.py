@@ -11,13 +11,13 @@ def main():
         engine = None
         try:
             for line in sys.stdin.buffer:
-                case, audit = json.loads(line)
+                case, audit, fold, per_step = json.loads(line)
                 start = process_time_ns()
                 try:
                     from ._wheel import Engine
                     if engine is None:
                         engine = Engine()
-                    result = engine.run(case, audit)
+                    result = engine.run(case, audit, fold=fold, per_step=per_step)
                 except (ValueError, NotImplementedError) as exc:
                     kind = "ValueError" if isinstance(exc, ValueError) else "NotImplementedError"
                     out.write(json.dumps(dict(error=kind, message=str(exc))).encode()+b"\n")

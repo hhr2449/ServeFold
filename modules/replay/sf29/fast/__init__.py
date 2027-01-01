@@ -7,8 +7,8 @@ from pathlib import Path
 from struct import pack
 import subprocess
 
-VERSION = "V30-fast.2"
-TARGETS = ("a772dcc2", "e14cdc39", "0.31.0")
+VERSION = "V30-fast.3"
+TARGETS = ("a772dcc2", "e14cdc39", "0.31.0", "0.30.0")
 _LIMIT = (2**21)*10**9
 _PRICES = ("base_ns", "prefill_token_ns", "decode_token_ns", "decode_kv_ns")
 
@@ -148,7 +148,7 @@ def _encode(case, audit, target):
 
 
 def run(case, audit=False, *, target="a772dcc2"):
-    """Run a cold pool with the specified revision's single-instance cadence."""
+    """Run a cold pool with the target's single-instance cadence and chunk limits."""
     data, ids, prices = _encode(case, audit, target)
     runtime = info(case['config']['page_size'])
     if not runtime["available"]:

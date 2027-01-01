@@ -37,5 +37,6 @@ def inspect_environment():
                             checked_files=len(pins), mismatches=mismatch,
                             pins_and_packages_match=bool(source and not mismatch and packages==expected)),
                 release=dict(python=os.environ.get("SF29_RELEASE_PYTHON",sys.executable),
+                             target=os.environ.get("SF29_RELEASE_VERSION","0.31.0+cpu"),
                              isolated=True, checked=False),
                 fast=info(), fast_p64=info(64))

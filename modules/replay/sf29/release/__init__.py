@@ -43,10 +43,13 @@ class Session:
             if status:
                 raise RuntimeError(f"release worker exited with status {status}, see stderr")
 
-    def run(self, case, audit=False):
-        if type(audit) is not bool:
-            raise ValueError("audit must be boolean")
-        request = json.dumps([case, audit], allow_nan=False, separators=(",", ":")).encode()
+    def run(self, case, audit=False, *, fold=False, per_step=False):
+        if type(audit) is not bool or type(fold) is not bool or type(per_step) is not bool:
+            raise ValueError("audit, fold and per_step must be boolean")
+        if per_step and not fold:
+            raise ValueError("per_step=True requires fold=True")
+        request = json.dumps([case, audit, fold, per_step], allow_nan=False,
+                             separators=(",", ":")).encode()
         if self._child is None:
             self._child = _launch()
         child = self._child
@@ -64,6 +67,6 @@ class Session:
         return reply["result"]
 
 
-def run(case, audit=False):
+def run(case, audit=False, *, fold=False, per_step=False):
     with Session() as session:
-        return session.run(case, audit)
+        return session.run(case, audit, fold=fold, per_step=per_step)

@@ -127,7 +127,8 @@ struct Receipt {
   }
   cout<<",\"fallback\":null,\"local_prefill_interval\":"<<cfg.local_interval()
       <<",\"fast_runtime\":{\"target\":\""<<cfg.revisions[cfg.revision]
-      <<"\",\"queue\":\""<<(cfg.by_priority?"priority_heap":"fcfs_deque")
+      <<"\",\"single_prefill_exempt\":"<<(cfg.single_prefill_exempt()?"true":"false")
+      <<",\"queue\":\""<<(cfg.by_priority?"priority_heap":"fcfs_deque")
       <<"\",\"profile\":{";
   if(linear)cout<<"\"kind\":\"linear\",\"base_ns\":"<<base<<",\"prefill_token_ns\":"<<pre
                 <<",\"decode_token_ns\":"<<dec<<",\"decode_kv_ns\":"<<kv;
